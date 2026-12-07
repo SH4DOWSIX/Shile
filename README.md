@@ -31,6 +31,12 @@ Tabs, split view, instant previews and real undo, in one tidy window.
   moves, renames and deletes.
 - **It's private.** No telemetry, no account. Shile only looks for updates when you click the button.
 
+> [!NOTE]
+> **I built Shile for my own use, and I'm sharing it in case you like it too.** I don't plan to take feature requests or
+> fix every bug people run into. If you want something added, or something doesn't work the way you'd like, I recommend
+> [forking it](https://github.com/SH4DOWSIX/shile/fork) and making it your own. The [licence](LICENSE) lets you change
+> it however you want.
+
 ## A closer look
 
 ### See what's inside without opening it
@@ -99,8 +105,7 @@ Download it from the [releases page](https://github.com/SH4DOWSIX/shile/releases
 Shile isn't signed with a paid certificate, so Windows may warn about an unknown publisher the first time. If you'd
 rather not trust a download, you can build it yourself.
 
-Shile is new. It has been used and tested mostly on Windows 11, so if something goes wrong, especially on Windows 10,
-please [open an issue](https://github.com/SH4DOWSIX/shile/issues).
+Shile is new, and has been used and tested mostly on Windows 11.
 
 ## Build it yourself
 

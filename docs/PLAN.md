@@ -3483,3 +3483,5 @@ them at all.
 - 2026-12-07 — `README.md` rewritten with pictures (`docs/screenshots`), for the page that goes public. They show made-up files only:
   the portable version on a temporary drive letter (`subst`), with its own data folder, real drives and the network hidden, and the
   disk's free space painted out of the status bar. Take new ones the same way, and look for file icons that name installed programs.
+- 2026-12-07 — Owner: Shile is made for their own use and shared as it is. The README says so and points people to forking; it
+  doesn't invite bug reports or feature requests.
