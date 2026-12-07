@@ -17,6 +17,7 @@ use shile_core::file_ops::{
 
 use super::{Engine, ShellWriter};
 use crate::WindowsFs;
+use crate::windows_drop::{Spelling, respelled};
 
 fn sandbox() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
@@ -179,6 +180,42 @@ fn rename_many_items_that_take_each_others_names() {
     assert!(refused.record.changes.is_empty());
     assert!(untouched());
     assert_eq!(count(), names.len(), "no temporary name is left behind");
+}
+
+/// Names going round in a circle, in a folder reached by its short name: Windows reports the items
+/// under the folder's full name, which mustn't be taken for another place.
+#[test]
+fn names_swap_in_a_folder_reached_by_its_short_name() {
+    let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let full = dir.path().join("A folder with a long name");
+    fs::create_dir(&full).unwrap_or_else(|e| panic!("{e}"));
+    let short = respelled(&full, Spelling::Short).unwrap_or_else(|| full.clone());
+    if short.file_name() == full.file_name() {
+        eprintln!("skipped: this drive has no short names");
+        return;
+    }
+    for name in ["a", "b", "1", "2"] {
+        fs::write(full.join(name), name).unwrap_or_else(|e| panic!("{e}"));
+    }
+    let items = vec![
+        (short.join("a"), "b".to_owned()),
+        (short.join("b"), "a".to_owned()),
+        // A line too: undoing it needs each name freed by the one before.
+        (short.join("1"), "2".to_owned()),
+        (short.join("2"), "3".to_owned()),
+    ];
+    let swapped = go(Request::RenameMany { items }, None);
+    assert!(swapped.all_done(), "{:?}", swapped.outcomes);
+    assert_eq!(text(&full.join("a")).as_deref(), Some("b"));
+    assert_eq!(text(&full.join("b")).as_deref(), Some("a"));
+    assert_eq!(text(&full.join("3")).as_deref(), Some("2"));
+    let back = swapped.record.undo_plan();
+    let undone = run(&back, &WindowsFs, &ShellWriter::default(), &quiet());
+    assert!(undone.all_done(), "{:?}", undone.outcomes);
+    for name in ["a", "b", "1", "2"] {
+        assert_eq!(text(&full.join(name)).as_deref(), Some(name));
+    }
+    assert_eq!(fs::read_dir(&full).map_or(0, Iterator::count), 4);
 }
 
 /// "Move to new folder": Windows makes the folder, then the items go into it (a separate run,

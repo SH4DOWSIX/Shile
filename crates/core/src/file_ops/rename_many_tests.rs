@@ -256,6 +256,70 @@ fn a_circle_is_put_back_exactly_when_one_item_wont_move() {
     }
 }
 
+/// A writer that spells the folder another way in what it reports, as Windows does for a folder
+/// reached by its short name (`C:\LONGNA~1` comes back as `C:\Long name`). Both spellings work.
+struct Respelling<'a>(Refusing<'a>);
+
+impl Writer for Respelling<'_> {
+    fn perform(
+        &self,
+        actions: &[Action],
+        progress: &Arc<dyn Progress>,
+    ) -> Vec<Result<Done, FsError>> {
+        let as_asked = |path: &Path| at(&path.file_name().unwrap_or_default().to_string_lossy());
+        let asked: Vec<Action> = actions
+            .iter()
+            .map(|action| match action {
+                Action::Rename { from, to } => Action::Rename {
+                    from: as_asked(from),
+                    to: as_asked(to),
+                },
+                other => other.clone(),
+            })
+            .collect();
+        let mut results = self.0.perform(&asked, progress);
+        for done in results.iter_mut().flatten() {
+            let name = done.path.file_name().unwrap_or_default().to_owned();
+            done.path = Path::new(r"C:\p in full").join(name);
+        }
+        results
+    }
+}
+
+#[test]
+fn a_circle_works_in_a_folder_windows_spells_another_way() {
+    let circle = [("a", "b"), ("b", "c"), ("c", "a")];
+    for stuck in [None, Some("a"), Some("b"), Some("c")] {
+        let fs = folder(&["a", "b", "c"]);
+        let before = fs.snapshot();
+        let writer = Respelling(Refusing {
+            fs: &fs,
+            item: at(stuck.unwrap_or("nothing")),
+        });
+        let report = run(&planned(&fs, &circle), &fs, &writer, &quiet());
+        if stuck.is_some() {
+            assert_eq!(fs.snapshot(), before, "{stuck:?}");
+            assert!(report.record.changes.is_empty(), "nothing to undo");
+            let left = |o: &Outcome| {
+                matches!(
+                    o,
+                    Outcome::Failed {
+                        leftover: Some(_),
+                        ..
+                    }
+                )
+            };
+            assert!(!report.outcomes.iter().any(left), "{:?}", report.outcomes);
+        } else {
+            assert!(report.all_done(), "{:?}", report.outcomes);
+            assert_eq!(size(&fs, "b"), Some(1));
+            let undone = run(&report.record.undo_plan(), &fs, &writer, &quiet());
+            assert!(undone.all_done(), "{:?}", undone.outcomes);
+            assert_eq!(fs.snapshot(), before);
+        }
+    }
+}
+
 #[test]
 fn a_stop_before_it_starts_changes_nothing() {
     let fs = folder(&["a", "b", "c"]);

@@ -143,6 +143,15 @@ fn waiting_place(path: &Path, is_folder: bool, fs: &dyn Fs) -> Option<PathBuf> {
     Some(dir.join(free))
 }
 
+/// Whether a renamed item got the name asked for. Only the name is compared: a rename never leaves
+/// the folder, which Windows may spell another way than it was asked (`C:\LONGNA~1`).
+fn has_name_of(now: &Path, asked: &Path) -> bool {
+    match (now.file_name(), asked.file_name()) {
+        (Some(now), Some(asked)) => paths::same_name(now, asked),
+        _ => false,
+    }
+}
+
 /// Renames one item. Gives where it is now if it moved at all, and what went wrong, if anything
 /// (both, if it ended up under some other name because `to` was taken at the last moment).
 fn rename(
@@ -156,7 +165,7 @@ fn rename(
         to: to.to_path_buf(),
     };
     match one(writer, action, &quiet()) {
-        Ok(done) if paths::same(&done.path, to) => (Some(done.path), None),
+        Ok(done) if has_name_of(&done.path, to) => (Some(done.path), None),
         Ok(done) => (Some(done.path), Some(FsError::AlreadyExists)),
         // Said to have failed, yet it's there: the disk is right.
         Err(error) if error != FsError::AlreadyExists && !exists(fs, from) && exists(fs, to) => {
@@ -181,7 +190,7 @@ fn put_back(
             to: done.from.clone(),
         };
         match one(writer, back, &quiet()) {
-            Ok(now) if paths::same(&now.path, &done.from) => {}
+            Ok(now) if has_name_of(&now.path, &done.from) => {}
             // Its old name was taken meanwhile: it has another one.
             Ok(now) => stuck.push(Made {
                 to: now.path,

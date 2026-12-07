@@ -31,6 +31,7 @@ use windows::core::{HRESULT, PCWSTR, Ref, implement};
 
 use super::removal::is_gone;
 use crate::errors::from_hresult;
+use crate::windows_drop::{Spelling, respelled};
 
 /// What Windows said about one action.
 #[derive(Debug, Default)]
@@ -173,7 +174,7 @@ impl ItemSink {
                 // (see `shell::queue`), so whatever is there now is this item.
                 let path = created
                     .and_then(|c| name_of(c, SIGDN_FILESYSPATH))
-                    .map_or_else(|| self.path.clone(), PathBuf::from);
+                    .map_or_else(|| self.path.clone(), |p| as_asked(p.into(), &self.path));
                 if path.symlink_metadata().is_err() {
                     // Windows skipped it (a "skip" in one of its own prompts, say).
                     return Err(FsError::Cancelled);
@@ -200,6 +201,25 @@ impl ItemSink {
                 })
             }
         }
+    }
+}
+
+/// `reported` (where Windows says an item went) with its folder spelled as in `asked`, if it's the
+/// same folder: one reached by its short name (`C:\LONGNA~1`) is reported in full. Undo and the
+/// steps after this one compare paths, so an operation keeps to one spelling.
+fn as_asked(reported: PathBuf, asked: &Path) -> PathBuf {
+    let (Some(folder), Some(name), Some(asked)) =
+        (reported.parent(), reported.file_name(), asked.parent())
+    else {
+        return reported;
+    };
+    if paths::same(folder, asked) {
+        return reported;
+    }
+    let in_full = |folder: &Path| respelled(folder, Spelling::Long);
+    match (in_full(folder), in_full(asked)) {
+        (Some(a), Some(b)) if paths::same(&a, &b) => asked.join(name),
+        _ => reported,
     }
 }
 

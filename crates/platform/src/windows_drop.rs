@@ -164,13 +164,13 @@ fn temp_folders() -> &'static [PathBuf] {
 }
 
 #[derive(Clone, Copy)]
-enum Spelling {
+pub(crate) enum Spelling {
     Long,
     Short,
 }
 
 /// `path` spelled out in full or in 8.3 short names, if Windows can.
-fn respelled(path: &Path, spelling: Spelling) -> Option<PathBuf> {
+pub(crate) fn respelled(path: &Path, spelling: Spelling) -> Option<PathBuf> {
     let name = HSTRING::from(path.as_os_str());
     let mut buffer = [0u16; 1024];
     // SAFETY: a path that outlives the call and a buffer with its length.

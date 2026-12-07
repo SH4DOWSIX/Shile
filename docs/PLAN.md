@@ -3495,3 +3495,8 @@ them at all.
 - 2026-12-07 — Owner: the new repository is called `Shile`, with a capital S (GitHub takes either spelling). The banner can only be
   uploaded once the repository is public.
 - 2026-12-07 — Owner: the Issues tab is on again; they may look at what people post, without promising anything.
+- 2026-12-07 — The first run on GitHub: packages made in 32 minutes; 10 tests failed, all from a temporary folder given by its short
+  name (`RUNNER~1`). Nine were only the tests' own comparing. **One was a bug, fixed:** in a folder
+  reached by its short name, names swapped in one batch rename failed, and undoing a line of renames refused (nothing was lost,
+  but the report was wrong). Windows reports such a folder in full: what it reports is now spelled as it was asked
+  (`platform::file_ops::sink::as_asked`), and `core::file_ops::swap` compares names only. Fake-disk and real-disk tests.
