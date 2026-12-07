@@ -1316,10 +1316,11 @@ there), `core::whats_new` (`CHANGELOG.md`, built into the program, and a newer v
 checked, held, started), `app::updates` (the steps and their state), `settings_page::about`, `strings::updates`. Source
 fences keep the network and each step to these places. `shile.iss` with `/SHILEUPDATE=yes` waits for Shile to close and
 opens the new one. **Publishing a version**: raise the version in `Cargo.toml`, add its part to `CHANGELOG.md` (a test and
-`package.ps1` insist), send `main`'s files to `public` (Phase 7 task 8), run "Make a version" on GitHub (`.github/workflows/version.yml`: tests,
-`installer\package.ps1` on a clean computer, a **draft** release tagged `v1.2.3` with the installer and portable version
-attached), try that installer, and publish the draft when the owner says so. `package.ps1` still works on this PC, to try things
-(GitHub names it `Shile.1.2.3.Setup.exe`, which Shile looks for) and "What's new in 1.2.3.md" as its text. To try
+`package.ps1` insist), send `main`'s files to `public` (Phase 7 task 8), then run "Make a version" on GitHub
+(`.github/workflows/version.yml`): the tests, `installer\package.ps1` on a clean computer, and a **draft** release tagged
+`v1.2.3` with the installer (GitHub names it `Shile.1.2.3.Setup.exe`, which Shile looks for), the portable version and
+"What's new in 1.2.3.md" as its text. Try that installer; publish the draft only when the owner says so at that moment.
+`package.ps1` also works on this PC, to try things. To try
 updates: a debug build with `SHILE_PRETEND_UPDATES=http://127.0.0.1:<port>` asks that address for `/newest`.
 
 Phase 7 sweep: `file_ops::{is_busy, observe_busy, stepping}` (an undo or redo has a `Tracker`, which `stop_all` stops
@@ -3489,3 +3490,5 @@ them at all.
   doesn't invite bug reports or feature requests.
 - 2026-12-07 — Owner: versions are built on GitHub, not on this PC. `.github/workflows/version.yml` added (started by hand, makes a
   draft only). The Issues tab of the new repository is off (owner).
+- 2026-12-07 — The new repository's description and topics set, its wiki and projects tabs off; `docs/social-preview.png` made for links
+  to it (GitHub only takes that by hand: the repository's Settings, General, Social preview; the owner uploads it).
