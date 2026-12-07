@@ -1316,7 +1316,9 @@ there), `core::whats_new` (`CHANGELOG.md`, built into the program, and a newer v
 checked, held, started), `app::updates` (the steps and their state), `settings_page::about`, `strings::updates`. Source
 fences keep the network and each step to these places. `shile.iss` with `/SHILEUPDATE=yes` waits for Shile to close and
 opens the new one. **Publishing a version**: raise the version in `Cargo.toml`, add its part to `CHANGELOG.md` (a test and
-`package.ps1` insist), run `installer\package.ps1`, then a GitHub release tagged `v1.2.3` with the installer attached
+`package.ps1` insist), send `main`'s files to `public` (Phase 7 task 8), run "Make a version" on GitHub (`.github/workflows/version.yml`: tests,
+`installer\package.ps1` on a clean computer, a **draft** release tagged `v1.2.3` with the installer and portable version
+attached), try that installer, and publish the draft when the owner says so. `package.ps1` still works on this PC, to try things
 (GitHub names it `Shile.1.2.3.Setup.exe`, which Shile looks for) and "What's new in 1.2.3.md" as its text. To try
 updates: a debug build with `SHILE_PRETEND_UPDATES=http://127.0.0.1:<port>` asks that address for `/newest`.
 
@@ -3485,3 +3487,5 @@ them at all.
   disk's free space painted out of the status bar. Take new ones the same way, and look for file icons that name installed programs.
 - 2026-12-07 — Owner: Shile is made for their own use and shared as it is. The README says so and points people to forking; it
   doesn't invite bug reports or feature requests.
+- 2026-12-07 — Owner: versions are built on GitHub, not on this PC. `.github/workflows/version.yml` added (started by hand, makes a
+  draft only). The Issues tab of the new repository is off (owner).
