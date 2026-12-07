@@ -1,0 +1,28 @@
+[package]
+name = "shile-formats"
+description = "Shile's readers for previews: text and its encodings, code highlighting, SVG pictures. Pure logic: no UI, no Windows calls."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+syntect.workspace = true
+two-face.workspace = true
+resvg.workspace = true
+log.workspace = true
+thiserror.workspace = true
+memchr.workspace = true
+zip.workspace = true
+tar.workspace = true
+flate2.workspace = true
+sevenz-rust2.workspace = true
+quick-xml.workspace = true
+lopdf.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

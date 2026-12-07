@@ -1,0 +1,5 @@
+# Tests may unwrap, expect and panic: failing loudly is how a test reports a problem.
+# App code still may not (the workspace lints in Cargo.toml, docs/PLAN.md §7).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

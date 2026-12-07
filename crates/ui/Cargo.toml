@@ -1,0 +1,18 @@
+[package]
+name = "shile-ui"
+description = "Shile's look: the theme (colours, sizes, fonts) and shared interface components."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+shile-core.workspace = true
+gpui.workspace = true
+gpui-component.workspace = true
+gpui-kit-assets.workspace = true
+log.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,84 @@
+//! Shile's portable core.
+//!
+//! Everything here is plain Rust: no UI and no Windows calls. File system access goes through
+//! the [`fs::Fs`] trait, so all logic can be tested against [`fake::FakeFs`] without touching
+//! real files (docs/PLAN.md §5.4, §7).
+
+pub mod appearance;
+pub mod archive;
+pub mod batch_rename;
+pub mod box_select;
+pub mod card_grid;
+pub mod card_lines;
+pub mod changes;
+pub mod cloud;
+pub mod colour;
+pub mod column_view;
+pub mod columns;
+pub mod compare;
+pub mod data_folder;
+pub mod details;
+pub mod download_note;
+pub mod drop_effect;
+pub mod entry;
+pub mod exact_path;
+pub mod fake;
+pub mod favorites;
+pub mod file_ops;
+pub mod filter;
+pub mod folder_sizes;
+pub mod folder_tree;
+pub mod folder_views;
+pub mod format;
+pub mod fs;
+pub mod grouping;
+pub mod home_layout;
+pub mod icon_key;
+pub mod inline_tree;
+pub mod json_store;
+pub mod jump_list;
+pub mod launch;
+pub mod lenient;
+pub mod loader;
+pub mod log_file;
+pub mod measure;
+pub mod navigation;
+pub mod network;
+pub mod places;
+pub mod preview_host;
+pub mod properties;
+pub mod ranking;
+pub mod recent;
+pub mod recent_folders;
+pub mod recycle_bin;
+pub mod replace_explorer;
+pub mod row_density;
+pub mod same_time;
+pub mod search;
+pub mod section_order;
+pub mod selection;
+pub mod session;
+pub mod settings;
+pub mod shell_menu;
+pub mod shortcuts;
+pub mod shrink;
+pub mod sidebar_layout;
+pub mod sort;
+pub mod split;
+pub mod tabs;
+pub mod tags;
+pub mod thumbnails;
+pub mod tray;
+pub mod type_ahead;
+pub mod ui_scale;
+pub mod update;
+pub mod view_layout;
+pub mod visibility;
+pub mod whats_new;
+
+pub use appearance::{Accent, Brightness, ThemePreference};
+pub use entry::{Attributes, Entry, EntryKind};
+pub use fs::{Fs, FsError, RealFs};
+pub use navigation::{History, Location, Place};
+pub use settings::Settings;
+pub use visibility::Visibility;

@@ -1,0 +1,22 @@
+[package]
+name = "shile-platform"
+description = "Everything Shile asks of Windows, behind neutral types. The only crate that calls Windows APIs."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+shile-core.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+thiserror.workspace = true
+windows.workspace = true
+windows-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

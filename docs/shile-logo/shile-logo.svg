@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-0.6 -5.6 22.2 22.2">
+  <defs>
+    <mask id="gaps" maskUnits="userSpaceOnUse" x="-1" y="-6" width="24" height="24">
+      <g fill="#fff" stroke="#000" stroke-width="0.4" stroke-linejoin="round">
+        <rect x="7.4" y="-1.7" width="4.6" height="3" rx="0.7" transform="rotate(-12 9.7 0)"/>
+        <path d="M13 13 L0 13 A13 13 0 0 1 13 0 Z"/>
+        <path d="M13 8 L13 0 A8 8 0 0 1 21 8 Z"/>
+        <path d="M16 8 L21 8 A5 5 0 0 1 16 13 Z"/>
+        <path d="M16 10 L16 13 A3 3 0 0 1 13 10 Z"/>
+        <path d="M15 10 L13 10 A2 2 0 0 1 15 8 Z"/>
+        <path d="M15 9 L15 8 A1 1 0 0 1 16 9 Z"/>
+      </g>
+    </mask>
+  </defs>
+  <g mask="url(#gaps)">
+    <rect x="7.4" y="-1.7" width="4.6" height="3" rx="0.7" fill="#FF6B4A" transform="rotate(-12 9.7 0)"/>
+    <path d="M13 13 L0 13 A13 13 0 0 1 13 0 Z" fill="#FF6B4A"/>
+    <path d="M13 8 L13 0 A8 8 0 0 1 21 8 Z" fill="#FF8550"/>
+    <path d="M16 8 L21 8 A5 5 0 0 1 16 13 Z" fill="#FF9F45"/>
+    <path d="M16 10 L16 13 A3 3 0 0 1 13 10 Z" fill="#FFB733"/>
+    <path d="M15 10 L13 10 A2 2 0 0 1 15 8 Z" fill="#F5A11C"/>
+    <path d="M15 9 L15 8 A1 1 0 0 1 16 9 Z" fill="#E68A0E"/>
+  </g>
+</svg>

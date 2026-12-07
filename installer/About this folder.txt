@@ -1,0 +1,10 @@
+This folder makes Shile portable.
+
+While it sits beside shile.exe, Shile keeps its settings, favorites, tags and
+everything else it remembers in here, and not on the PC. To move Shile, close it
+and move shile.exe and this folder together.
+
+To update, close Shile and replace shile.exe only.
+
+If "Open folders with Shile" is on in the settings, turn it off before deleting
+Shile.
