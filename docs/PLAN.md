@@ -3500,3 +3500,5 @@ them at all.
   reached by its short name, names swapped in one batch rename failed, and undoing a line of renames refused (nothing was lost,
   but the report was wrong). Windows reports such a folder in full: what it reports is now spelled as it was asked
   (`platform::file_ops::sink::as_asked`), and `core::file_ops::swap` compares names only. Fake-disk and real-disk tests.
+- 2026-12-07 — The second run on GitHub: one test failed that had passed before (Windows had no icon ready at once). The icon tests now
+  ask again, as the app does; the platform tests then passed 35 times in a row here.

@@ -261,6 +261,16 @@ fn icon_pixels(icon: HICON) -> Option<IconBitmap> {
     result
 }
 
+/// For tests that fetch icons without [`IconWorker`]: like it, they ask again when the shell has no
+/// answer yet (more often than it, as a busy test computer takes longer).
+#[cfg(test)]
+pub(crate) fn asked_again(fetch: impl Fn() -> Option<IconBitmap>) -> Option<IconBitmap> {
+    (0..20).find_map(|n| {
+        std::thread::sleep(std::time::Duration::from_millis(50 * n.min(5)));
+        fetch()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -296,7 +306,8 @@ mod tests {
     fn common_types_have_icons() {
         let _turn = com();
         for ext in ["txt", "pdf", "zip", "", "someunknownext"] {
-            let icon = icon_for_extension(ext, 16).unwrap_or_else(|| panic!("no icon for {ext:?}"));
+            let icon = asked_again(|| icon_for_extension(ext, 16))
+                .unwrap_or_else(|| panic!("no icon for {ext:?}"));
             check(&icon);
         }
     }
@@ -304,8 +315,8 @@ mod tests {
     #[test]
     fn bigger_sizes_come_from_bigger_icon_sets() {
         let _turn = com();
-        let small = icon_for_extension("txt", 16).expect("small icon");
-        let big = icon_for_extension("txt", 40).expect("big icon");
+        let small = asked_again(|| icon_for_extension("txt", 16)).expect("small icon");
+        let big = asked_again(|| icon_for_extension("txt", 40)).expect("big icon");
         assert!(big.width >= 40, "{}x{}", big.width, big.height);
         assert!(big.width > small.width);
         check(&big);
@@ -315,7 +326,7 @@ mod tests {
     fn the_icons_view_gets_big_icons() {
         let _turn = com();
         // Text files have a real 256 px icon in Windows 10 and 11.
-        let jumbo = icon_for_extension("txt", 200).expect("jumbo icon");
+        let jumbo = asked_again(|| icon_for_extension("txt", 200)).expect("jumbo icon");
         assert!(jumbo.width >= 200, "{}x{}", jumbo.width, jumbo.height);
         assert!(
             shile_core::shrink::visible_reach(&jumbo.bgra, jumbo.width) > FAKE_JUMBO_REACH,
@@ -328,8 +339,8 @@ mod tests {
     fn a_program_has_its_own_icon() {
         let _turn = com();
         let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
-        let icon =
-            icon_for_file(&Path::new(&windir).join("explorer.exe"), 16).expect("explorer icon");
+        let program = Path::new(&windir).join("explorer.exe");
+        let icon = asked_again(|| icon_for_file(&program, 16)).expect("explorer icon");
         check(&icon);
     }
 

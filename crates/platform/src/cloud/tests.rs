@@ -9,7 +9,7 @@ use shile_core::{Entry, EntryKind, Fs as _};
 use super::pretend::PretendCloud;
 use super::*;
 use crate::file_ops::shortcut;
-use crate::{WindowsFs, file_facts, file_ids, file_start};
+use crate::{WindowsFs, file_facts, file_icons, file_ids, file_start};
 
 /// A pretend cloud in a scratch folder. `None` (the test is skipped, saying so) where Windows can't
 /// make one: the scratch folder isn't on an NTFS drive, or the cloud service is turned off.
@@ -111,13 +111,14 @@ fn looking_at_online_files_downloads_nothing() {
         let facts = file_facts::read(&path, true);
         assert!(!facts.downloaded, "{name}");
         let _id = file_ids::of(&path);
-        let _icon = crate::file_icons::icon_for_file(&path, 32);
+        let _icon = file_icons::icon_for_file(&path, 32);
         let _picture = crate::thumbnails::extract::thumbnail(&path, 96);
         let _previewer = crate::preview_handlers::previewer_for(&path);
     }
     for name in ["a.exe.lnk", "a.jpg.lnk"] {
         let link = links.path().join(name);
-        assert!(crate::file_icons::icon_for_file(&link, 32).is_some());
+        let icon = file_icons::asked_again(|| file_icons::icon_for_file(&link, 32));
+        assert!(icon.is_some(), "{name}");
         let _picture = crate::thumbnails::extract::thumbnail(&link, 96);
     }
     let asked = cloud.asked();
