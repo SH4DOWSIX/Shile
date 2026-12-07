@@ -3480,3 +3480,6 @@ them at all.
   measurements, checklist, packages of 0.1.0 made (not published), tagged `phase-7`. Next: the owner decides (§12).
 - 2026-12-07 — Going public, steps 1–3: the files checked again (a few details about the PC taken out of this plan), the history
   kept in a private repository, a new one, still private, made for the cleaned files. Next: the owner's go-ahead (§12).
+- 2026-12-07 — `README.md` rewritten with pictures (`docs/screenshots`), for the page that goes public. They show made-up files only:
+  the portable version on a temporary drive letter (`subst`), with its own data folder, real drives and the network hidden, and the
+  disk's free space painted out of the status bar. Take new ones the same way, and look for file icons that name installed programs.

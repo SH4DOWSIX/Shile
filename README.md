@@ -1,31 +1,129 @@
+<div align="center">
+
+<img src="docs/shile-logo/shile-logo-128.png" width="96" alt="">
+
 # Shile
 
-A fast, careful file manager for Windows 10 and 11.
+**A fast, careful file manager for Windows 10 and 11.**
 
-- Tabs, split view, workspaces, and a sidebar with your favorites, drives and network
-- Copy, move, rename and delete with undo; nothing is replaced without asking
-- Search this folder, its subfolders or the whole PC, also inside files
-- Previews, Quick Look with the Space key, colour tags, comparing two folders
-- Opens, makes and extracts zip, 7z and tar files
-- No telemetry. Shile only looks for updates when you click the button.
+Tabs, split view, instant previews and real undo, in one tidy window.
 
-## Getting it
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-7fe3a8)](LICENSE)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4c8bf5)
+![Made with Rust](https://img.shields.io/badge/made%20with-Rust-e8734a)
 
-Versions are on the [releases page](https://github.com/SH4DOWSIX/shile/releases): an installer (for you alone,
-no administrator rights needed) and a portable version that keeps its settings beside it.
+[**Download**](https://github.com/SH4DOWSIX/shile/releases) · [Features](#features) · [Shortcuts](#handy-shortcuts) · [Build it yourself](#build-it-yourself)
 
-## Building it
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/photos-light.png">
+  <img src="docs/screenshots/photos-dark.png" alt="Shile showing a folder of photos as large pictures, with favorites and colour tags on the left and a preview on the right">
+</picture>
+
+</div>
+
+## Why Shile
+
+- **It's quick.** On a fast PC it opens in about 0.2 seconds, and a folder of 100,000 files shows its first rows in
+  under 0.1.
+- **It's careful.** Deleting goes to the Recycle Bin, nothing is replaced without asking, and Ctrl+Z undoes copies,
+  moves, renames and deletes.
+- **It's private.** No telemetry, no account. Shile only looks for updates when you click the button.
+
+## A closer look
+
+### See what's inside without opening it
+
+The preview pane shows pictures, text, code, Markdown, PDFs, what's in an archive and more.
+
+<img src="docs/screenshots/preview.png" alt="A folder list with colour tags, and a Markdown file shown with its headings, tick boxes and table in the preview pane">
+
+Press <kbd>Space</kbd> for Quick Look, and use the arrow keys to go through the folder.
+
+<img src="docs/screenshots/quick-look.png" alt="Quick Look showing a photo large over the window">
+
+### Find it as you type
+
+Search this folder, everything below it, or the whole PC (turn that one on in Settings first). Narrow it down by type, date or size, or look inside files
+with `content:`.
+
+<img src="docs/screenshots/search.png" alt="Search results from several folders, with the search panel open showing where to search and the filters">
+
+### Compare two folders
+
+See what's missing, newer or older on each side, then copy across only what's needed.
+
+<img src="docs/screenshots/compare.png" alt="Two folders side by side with labels saying which files are newer, older or only on one side">
+
+### Rename many files at once
+
+Every new name is shown before anything changes, and one Ctrl+Z puts them all back.
+
+<img src="docs/screenshots/rename.png" alt="The rename card listing six photos with their names now and after">
+
+## Features
+
+| Area | What you get |
+|------|---------------|
+| **Getting around** | Tabs, split view, named workspaces, favorites, a folder tree, and a command palette for everything |
+| **Views** | Details, icons and columns, grouping, folder sizes, and a view remembered for each folder |
+| **Files** | Undo and redo, pause and cancel, a clear question when a name is taken, and optional checking of copies |
+| **Archives** | Open zip, 7z and tar files like folders, extract them, and make new ones, with a password for zip and 7z |
+| **Organising** | Six colour tags, and a tray to gather files from different folders and move or copy them together |
+| **Windows** | Network and cloud folders, Windows' own right-click menu, and opening folders instead of File Explorer if you want |
+| **Your way** | Light and dark, any accent colour, interface size, row height, and your own keyboard shortcuts |
+
+## Handy shortcuts
+
+| Keys | What they do |
+|------|--------------|
+| <kbd>Space</kbd> | Quick Look |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | Command palette: find any command by name |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> / <kbd>F3</kbd> | Search this folder / its subfolders / the whole PC |
+| <kbd>Ctrl</kbd>+<kbd>\\</kbd> | Split view on or off |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd>, then <kbd>B</kbd> | Compare the two sides |
+| <kbd>F2</kbd> | Rename, or rename many when several are selected |
+| <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>6</kbd> | Colour tags |
+| <kbd>F1</kbd> | Every shortcut |
+
+You can change them in Settings.
+
+## Get Shile
+
+Download it from the [releases page](https://github.com/SH4DOWSIX/shile/releases):
+
+- **The installer** installs Shile for you alone, with no administrator rights needed.
+- **The portable version** is a zip. Unpack it anywhere, and its settings stay beside it.
+
+Shile isn't signed with a paid certificate, so Windows may warn about an unknown publisher the first time. If you'd
+rather not trust a download, you can build it yourself.
+
+Shile is new. It has been used and tested mostly on Windows 11, so if something goes wrong, especially on Windows 10,
+please [open an issue](https://github.com/SH4DOWSIX/shile/issues).
+
+## Build it yourself
 
 With [Rust](https://rustup.rs) and Visual Studio's C++ build tools installed:
 
 ```
-cargo run -p shile
+git clone https://github.com/SH4DOWSIX/shile
+cd shile
+cargo run --release -p shile
 ```
 
-How it's put together, and the safety rules it keeps to, are in [docs/PLAN.md](docs/PLAN.md).
-Shile's code is written by Claude, Anthropic's AI model, directed and tested by its owner.
+Shile is written in Rust with [GPUI](https://www.gpui.rs), the interface toolkit made for the Zed editor. How it's put
+together, and the safety rules it keeps to, are in [docs/PLAN.md](docs/PLAN.md).
+
+## How it's made
+
+Shile's code is written by Claude, Anthropic's AI model, directed and tested by its owner. Anything that changes files
+is tested on a pretend disk first, and the safety rules are written down in plain language in
+[the plan](docs/PLAN.md#3-safety-rules-non-negotiable).
+
+Some of the ideas were inspired by the file manager Arke. None of its code is used.
 
 ## Licence
 
-[MIT](LICENSE). What Shile is built from has licences of its own; their texts come with every version,
-in `Licences.txt`.
+[MIT](LICENSE). What Shile is built from has licences of its own; their texts come with every version, in
+`Licences.txt`.
