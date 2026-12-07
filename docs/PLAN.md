@@ -3494,3 +3494,4 @@ them at all.
   to it (GitHub only takes that by hand: the repository's Settings, General, Social preview; the owner uploads it).
 - 2026-12-07 — Owner: the new repository is called `Shile`, with a capital S (GitHub takes either spelling). The banner can only be
   uploaded once the repository is public.
+- 2026-12-07 — Owner: the Issues tab is on again; they may look at what people post, without promising anything.

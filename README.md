@@ -32,10 +32,11 @@ Tabs, split view, instant previews and real undo, in one tidy window.
 - **It's private.** No telemetry, no account. Shile only looks for updates when you click the button.
 
 > [!NOTE]
-> **I built Shile for my own use, and I'm sharing it in case you like it too.** I don't plan to take feature requests or
-> fix every bug people run into. If you want something added, or something doesn't work the way you'd like, I recommend
-> [forking it](https://github.com/SH4DOWSIX/Shile/fork) and making it your own. The [licence](LICENSE) lets you change
-> it however you want.
+> **I built Shile for my own use, and I'm sharing it in case you like it too.** You're welcome to
+> [post bugs and ideas](https://github.com/SH4DOWSIX/Shile/issues), and I may take a look, but I can't promise to answer,
+> fix or add anything. If you want something changed, the surest way is to
+> [fork it](https://github.com/SH4DOWSIX/Shile/fork) and make it your own. The [licence](LICENSE) lets you change it
+> however you want.
 
 ## A closer look
 
