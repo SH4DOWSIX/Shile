@@ -3492,3 +3492,5 @@ them at all.
   draft only). The Issues tab of the new repository is off (owner).
 - 2026-12-07 — The new repository's description and topics set, its wiki and projects tabs off; `docs/social-preview.png` made for links
   to it (GitHub only takes that by hand: the repository's Settings, General, Social preview; the owner uploads it).
+- 2026-12-07 — Owner: the new repository is called `Shile`, with a capital S (GitHub takes either spelling). The banner can only be
+  uploaded once the repository is public.

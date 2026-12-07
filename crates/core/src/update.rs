@@ -13,9 +13,9 @@ use serde::Deserialize;
 use crate::whats_new::{self, Line};
 
 /// Shile's page, where versions are published.
-const PAGE: &str = "https://github.com/SH4DOWSIX/shile";
+const PAGE: &str = "https://github.com/SH4DOWSIX/Shile";
 /// Where GitHub says what the newest version is (never a draft or a trial version).
-const NEWEST: &str = "https://api.github.com/repos/SH4DOWSIX/shile/releases/latest";
+const NEWEST: &str = "https://api.github.com/repos/SH4DOWSIX/Shile/releases/latest";
 
 /// The most an installer may weigh: more is not Shile's.
 const MAX_INSTALLER: u64 = 500 * 1024 * 1024;
@@ -233,11 +233,11 @@ mod tests {
         let version = version("0.2.0");
         assert_eq!(
             source.installer(version),
-            "https://github.com/SH4DOWSIX/shile/releases/download/v0.2.0/Shile.0.2.0.Setup.exe"
+            "https://github.com/SH4DOWSIX/Shile/releases/download/v0.2.0/Shile.0.2.0.Setup.exe"
         );
         assert_eq!(
             source.about(version),
-            "https://github.com/SH4DOWSIX/shile/releases/tag/v0.2.0"
+            "https://github.com/SH4DOWSIX/Shile/releases/tag/v0.2.0"
         );
     }
 }

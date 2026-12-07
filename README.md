@@ -12,7 +12,7 @@ Tabs, split view, instant previews and real undo, in one tidy window.
 [![Windows 10 and 11](docs/badges/windows.svg)](#get-shile)
 [![Made with Rust](docs/badges/rust.svg)](https://www.rust-lang.org)
 
-[**Download**](https://github.com/SH4DOWSIX/shile/releases) · [Features](#features) · [Shortcuts](#handy-shortcuts) · [Build it yourself](#build-it-yourself)
+[**Download**](https://github.com/SH4DOWSIX/Shile/releases) · [Features](#features) · [Shortcuts](#handy-shortcuts) · [Build it yourself](#build-it-yourself)
 
 <br>
 
@@ -34,7 +34,7 @@ Tabs, split view, instant previews and real undo, in one tidy window.
 > [!NOTE]
 > **I built Shile for my own use, and I'm sharing it in case you like it too.** I don't plan to take feature requests or
 > fix every bug people run into. If you want something added, or something doesn't work the way you'd like, I recommend
-> [forking it](https://github.com/SH4DOWSIX/shile/fork) and making it your own. The [licence](LICENSE) lets you change
+> [forking it](https://github.com/SH4DOWSIX/Shile/fork) and making it your own. The [licence](LICENSE) lets you change
 > it however you want.
 
 ## A closer look
@@ -97,7 +97,7 @@ You can change them in Settings.
 
 ## Get Shile
 
-Download it from the [releases page](https://github.com/SH4DOWSIX/shile/releases):
+Download it from the [releases page](https://github.com/SH4DOWSIX/Shile/releases):
 
 - **The installer** installs Shile for you alone, with no administrator rights needed.
 - **The portable version** is a zip. Unpack it anywhere, and its settings stay beside it.
@@ -112,8 +112,8 @@ Shile is new, and has been used and tested mostly on Windows 11.
 With [Rust](https://rustup.rs) and Visual Studio's C++ build tools installed:
 
 ```
-git clone https://github.com/SH4DOWSIX/shile
-cd shile
+git clone https://github.com/SH4DOWSIX/Shile
+cd Shile
 cargo run --release -p shile
 ```
 
