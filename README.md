@@ -8,9 +8,9 @@
 
 Tabs, split view, instant previews and real undo, in one tidy window.
 
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-7fe3a8)](LICENSE)
-![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-4c8bf5)
-![Made with Rust](https://img.shields.io/badge/made%20with-Rust-e8734a)
+[![Licence: MIT](docs/badges/licence.svg)](LICENSE)
+[![Windows 10 and 11](docs/badges/windows.svg)](#get-shile)
+[![Made with Rust](docs/badges/rust.svg)](https://www.rust-lang.org)
 
 [**Download**](https://github.com/SH4DOWSIX/shile/releases) · [Features](#features) · [Shortcuts](#handy-shortcuts) · [Build it yourself](#build-it-yourself)
 
