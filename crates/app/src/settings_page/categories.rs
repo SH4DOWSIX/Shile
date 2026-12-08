@@ -10,6 +10,7 @@ use gpui::{App, Window};
 use shile_core::launch::OpenOutside;
 use shile_core::row_density::RowDensity;
 use shile_core::session::{NewTabShows, StartIn};
+use shile_core::tab_style::TabStyle;
 use shile_core::ui_scale::UiScale;
 use shile_core::{Accent, ThemePreference};
 use shile_ui::components::AccentSwatches;
@@ -18,7 +19,7 @@ use shile_ui::icons::Icon;
 use super::controls::{Choice, switch, switch_by};
 use super::item::{Group, Item, Reset};
 use super::picture::Subject;
-use super::{accent_picker, theme_tiles};
+use super::{accent_picker, tab_fill_slider, tab_style_tiles, theme_tiles};
 use crate::strings::replace_explorer as replace_text;
 use crate::{keymap, replace_explorer, settings, strings};
 
@@ -123,6 +124,17 @@ fn appearance(_: &Window, _: &App) -> Vec<Group> {
             |cx| settings::update(cx, |s| s.accent = Accent::default()),
         ));
 
+    let tab_style = Choice {
+        title: strings::SETTING_TAB_STYLE,
+        choices: Vec::<(TabStyle, _)>::new(),
+        get: |s| s.tab_style,
+        set: |s, style| s.tab_style = style,
+    };
+    let tab_style = Item::new(strings::SETTING_TAB_STYLE)
+        .keywords(&strings::SETTING_TAB_STYLE_KEYWORDS)
+        .below(|_, cx| tab_style_tiles::render(cx))
+        .reset(tab_style.reset());
+
     let scale = Choice {
         title: strings::SETTING_UI_SCALE,
         choices: UiScale::all().map(|s| (s, s.label().into())).collect(),
@@ -150,6 +162,10 @@ fn appearance(_: &Window, _: &App) -> Vec<Group> {
                 .about(strings::SETTING_MICA_ABOUT)
                 .keywords(&strings::SETTING_MICA_KEYWORDS),
             ],
+        ),
+        Group::new(
+            strings::SETTINGS_TABS,
+            vec![tab_style, tab_fill_slider::item()],
         ),
         Group::new(
             strings::SETTINGS_SIZE_AND_SPACING,

@@ -1,13 +1,12 @@
 //! A side's row of tabs (DESIGN.md, "Tabs"), then the `+` new-tab button. It sits in the title bar,
 //! or above the bottom side of a top / bottom split.
 //!
-//! Each tab shows an icon and name (its folder's, or the settings page's) and a close ✕. The active tab has the `surface`
-//! background (joining the toolbar below) and a 2 px accent bar on top; the others are see-through
-//! and `muted` until hovered. Tabs are 190 px wide and shrink when the row is crowded, down to
+//! Each tab shows an icon and name (its folder's, or the settings page's) and a close ✕. Shapes and
+//! colours are the chosen tab style's ([`shile_ui::tab_look`]); tabs other than the active one
+//! have a faint see-through fill, as strong as the user chose. Tabs are 190 px wide and shrink when the row is crowded, down to
 //! [`metrics::TAB_MIN_WIDTH`] (the folder icon only). Past that, the row scrolls to keep the active
 //! tab in view; the others stay reachable with Ctrl+Tab and Ctrl+1–9. In a split window, the
-//! side not in use draws its chosen tab's bar in `chip` grey and its icon `muted`, so the accent
-//! marks the side in use.
+//! side not in use has grey where the accent would be, so the accent marks the side in use.
 //!
 //! **Pinned tabs** (Phase 2 task 3) sit at the left, always small (their icon and a little pin),
 //! with no ✕; a little extra space separates them from the rest.
@@ -35,19 +34,22 @@ use gpui::{
 use gpui_component::{h_flex, menu::ContextMenuExt as _, tooltip::Tooltip};
 use shile_ui::metrics::dp;
 use shile_ui::{
-    ActiveColors as _, Colors,
-    components::{DragChip, IconButton, text_tooltip},
+    ActiveColors as _,
+    components::{
+        DragChip, IconButton, tab_background, tab_divider, tab_frame, tab_shape, text_tooltip,
+    },
     fonts,
     icons::Icon,
     metrics,
+    tab_look::{RowLook, TabLook, TabState},
 };
 
 use super::{Pane, TabFace, TabId, tab_menu};
 use crate::drag_drop::zones::{self, Depth, Zone};
-use crate::{keymap, shortcut_list, strings, tab_moving};
+use crate::{keymap, settings, shortcut_list, strings, tab_moving};
 
-/// Extra space after the last pinned tab, setting the pinned group apart.
-const PINNED_GROUP_GAP: gpui::Rems = dp(4.);
+/// The hover group of a tab: its background and ✕ change with it.
+const TAB_GROUP: &str = "tab";
 /// Size of a tab's close button.
 const CLOSE_BUTTON_SIZE: gpui::Rems = dp(18.);
 /// Size of the ✕ inside it.
@@ -56,10 +58,12 @@ const CLOSE_ICON_SIZE: gpui::Rems = dp(12.);
 /// The tabs of `pane`, then the `+` button.
 pub fn render(pane: &Entity<Pane>, cx: &App) -> impl IntoElement + use<> {
     let state = pane.read(cx);
+    let row = RowLook::of(settings::current(cx).tab_style);
     let active = state.active_index();
     let in_use = state.role().in_use;
     state.tab_scroll().scroll_to_item(active);
     let faces = state.faces(cx);
+    let count = faces.len();
     let pinned_count = faces.iter().filter(|face| face.pinned).count();
     let tabs: Vec<_> = faces
         .into_iter()
@@ -70,8 +74,9 @@ pub fn render(pane: &Entity<Pane>, cx: &App) -> impl IntoElement + use<> {
                 active: index == active,
                 in_use,
                 last_pinned: index + 1 == pinned_count,
+                last: index + 1 == count,
             };
-            tab(face, place, pane.clone(), cx)
+            tab(face, place, &row, pane.clone(), cx)
         })
         .collect();
     let new_tab = {
@@ -102,7 +107,7 @@ pub fn render(pane: &Entity<Pane>, cx: &App) -> impl IntoElement + use<> {
         .min_w_0()
         .flex_shrink(1.)
         .h_full()
-        .items_end()
+        .when(!row.centred, |this| this.items_end())
         // A tab dropped past the others (on the `+`) goes to the end of its group.
         .on_drop(move |drag: &TabDrag, _, cx| {
             to_end.update(cx, |pane, cx| pane.move_tab_to_end(drag.id, cx));
@@ -110,21 +115,28 @@ pub fn render(pane: &Entity<Pane>, cx: &App) -> impl IntoElement + use<> {
         .child(
             // The tabs shrink as a group; past their smallest the row scrolls to keep the active
             // tab in view, and the `+` stays visible.
-            h_flex()
-                .id("tabs")
-                .min_w_0()
-                .flex_shrink(1.)
-                .h_full()
-                .items_end()
-                .gap(dp(2.))
-                .overflow_x_scroll()
-                .track_scroll(state.tab_scroll())
-                .children(tabs),
+            tab_frame(&row, 1., cx.colors()).child(
+                h_flex()
+                    .id("tabs")
+                    .min_w_0()
+                    .flex_shrink(1.)
+                    .h_full()
+                    .when(!row.centred, |this| this.items_end())
+                    .gap(row.gap)
+                    .px(row.room)
+                    .overflow_x_scroll()
+                    .track_scroll(state.tab_scroll())
+                    .children(tabs),
+            ),
         )
         .child(
             div()
                 .flex_none()
-                .h(metrics::TAB_HEIGHT)
+                // Level with the tabs.
+                .map(|this| match row.height {
+                    Some(height) if !row.centred => this.h(height),
+                    _ => this.h_full(),
+                })
                 .flex()
                 .items_center()
                 .pl(dp(4.))
@@ -141,6 +153,8 @@ struct Place {
     in_use: bool,
     /// The last of the pinned tabs (a gap follows it).
     last_pinned: bool,
+    /// The last tab of all.
+    last: bool,
 }
 
 /// What travels with the mouse while a tab is dragged.
@@ -153,9 +167,22 @@ struct TabDrag {
     icon: Icon,
 }
 
-fn tab(face: TabFace, place: Place, pane: Entity<Pane>, cx: &App) -> impl IntoElement + use<> {
+fn tab(
+    face: TabFace,
+    place: Place,
+    row: &RowLook,
+    pane: Entity<Pane>,
+    cx: &App,
+) -> impl IntoElement + use<> {
     let c = *cx.colors();
-    let Place { index, active, .. } = place;
+    let index = place.index;
+    let state = match (place.active, place.in_use) {
+        (true, true) => TabState::Open,
+        (true, false) => TabState::OpenOtherSide,
+        (false, _) => TabState::Inactive,
+    };
+    let s = settings::current(cx);
+    let look = TabLook::of(s.tab_style, state, s.inactive_tab_fill, &c);
     let id = face.id;
     let pinned = face.pinned;
     let title = SharedString::from(face.title);
@@ -176,6 +203,9 @@ fn tab(face: TabFace, place: Place, pane: Entity<Pane>, cx: &App) -> impl IntoEl
         .size(CLOSE_BUTTON_SIZE)
         .rounded(metrics::RADIUS)
         .hover(move |s| s.bg(c.hover))
+        .when(look.close_on_hover, |this| {
+            this.opacity(0.).group_hover(TAB_GROUP, |s| s.opacity(1.))
+        })
         .tooltip(|window, cx| {
             Tooltip::new(shortcut_list::tip(
                 strings::CLOSE_TAB,
@@ -189,8 +219,7 @@ fn tab(face: TabFace, place: Place, pane: Entity<Pane>, cx: &App) -> impl IntoEl
             cx.stop_propagation();
             close.update(cx, |pane, cx| pane.close(id, window, cx));
         })
-        .child(Icon::Close.render(CLOSE_ICON_SIZE, c.muted));
-    let marked = active && place.in_use;
+        .child(Icon::Close.render(CLOSE_ICON_SIZE, look.small_icon));
     // Files dropped on the tab land in its folder; resting on it a moment switches to it.
     let opens = drop.clone();
     let on_rest: zones::OnRest = Rc::new(move |window, cx| {
@@ -209,9 +238,14 @@ fn tab(face: TabFace, place: Place, pane: Entity<Pane>, cx: &App) -> impl IntoEl
     let drop_hovered = drop_zone
         .as_ref()
         .is_some_and(|zone| zones::is_hovered(&zone.id, cx));
-    let icon = face
-        .icon
-        .render(metrics::ICON_SIZE, if marked { c.accent } else { c.muted });
+    let icon = face.icon.render(metrics::ICON_SIZE, look.icon);
+    // Before the next tab: the style's overlap, and the space after the pinned ones.
+    let overlap = if place.last { dp(0.) } else { row.overlap };
+    let space = if place.last_pinned {
+        row.pinned_gap
+    } else {
+        dp(0.)
+    };
     let drag = TabDrag {
         id,
         from: index,
@@ -222,27 +256,31 @@ fn tab(face: TabFace, place: Place, pane: Entity<Pane>, cx: &App) -> impl IntoEl
     // The tab's own id, so hover, tooltips and its menu follow the tab rather than its position.
     let element = div()
         .id(ElementId::NamedInteger("tab".into(), id.as_u64()))
+        .group(TAB_GROUP)
         .relative();
     let element = match drop_zone {
         Some(zone) => zones::zone(element, move |_, _| Some(zone.clone())),
         None => element,
     };
     element
+        .child(tab_background(&look, 1., Some(TAB_GROUP.into())))
+        .children(tab_divider(row, &c))
         .when(drop_hovered, |this| {
-            this.child(zones::outline(metrics::TAB_RADIUS, cx))
+            // As `zones::outline`, in the tab's own shape.
+            let (fill, outline) = (c.selection, Some(c.accent));
+            this.child(tab_shape(look.shape, fill, outline, false, 1.))
         })
-        .h(metrics::TAB_HEIGHT)
-        .rounded_t(metrics::TAB_RADIUS)
-        .overflow_hidden()
+        .map(|this| match row.height {
+            Some(height) => this.h(height),
+            None => this.h_full(),
+        })
         .when(pinned, |this| this.flex_none().w(metrics::PINNED_TAB_WIDTH))
         .when(!pinned, |this| {
             this.flex_shrink(1.)
                 .w(metrics::TAB_WIDTH)
-                .min_w(metrics::TAB_MIN_WIDTH)
+                .min_w(row.min_width)
         })
-        .when(place.last_pinned, |this| this.mr(PINNED_GROUP_GAP))
-        .when(active, |this| this.bg(c.surface))
-        .when(!active, |this| this.hover(move |s| s.bg(c.hover)))
+        .mr(space - overlap)
         .tooltip(text_tooltip(tooltip))
         .on_click(move |_, window, cx| {
             choose.update(cx, |pane, cx| pane.activate(id, window, cx));
@@ -277,39 +315,30 @@ fn tab(face: TabFace, place: Place, pane: Entity<Pane>, cx: &App) -> impl IntoEl
         .on_drop(move |drag: &TabDrag, _, cx| {
             drop.update(cx, |pane, cx| pane.move_tab(drag.id, index, cx));
         })
-        .when(active, |this| {
-            this.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .right_0()
-                    .h(metrics::TAB_ACCENT_BAR)
-                    .bg(if marked { c.accent } else { c.chip }),
-            )
-        })
         .child(if pinned {
             h_flex()
                 .size_full()
                 .justify_center()
                 .gap(dp(3.))
                 .child(icon)
-                .child(Icon::Pin.render(metrics::PIN_ICON_SIZE, c.muted))
+                .child(Icon::Pin.render(metrics::PIN_ICON_SIZE, look.small_icon))
         } else {
             h_flex()
                 .size_full()
-                .pl(dp(12.))
-                .pr(dp(6.))
+                // A narrow tab cuts off what doesn't fit.
+                .overflow_hidden()
+                .pl(row.padding_left)
+                .pr(row.padding_right)
                 .gap(dp(8.))
                 .child(icon)
-                .child(tab_title(title, active, &c))
+                .child(tab_title(title, &look))
                 .child(close_button)
         })
         .context_menu(move |popup, window, cx| tab_menu::build(&menu, id, popup, window, cx))
 }
 
 /// A tab's name, cut short with "…" when it doesn't fit.
-fn tab_title(title: SharedString, active: bool, c: &Colors) -> impl IntoElement + use<> {
+fn tab_title(title: SharedString, look: &TabLook) -> impl IntoElement + use<> {
     div()
         .flex_1()
         .min_w_0()
@@ -318,6 +347,7 @@ fn tab_title(title: SharedString, active: bool, c: &Colors) -> impl IntoElement 
         .whitespace_nowrap()
         .font_family(fonts::UI_FAMILY)
         .text_size(metrics::TEXT_BASE)
-        .text_color(if active { c.text } else { c.muted })
+        .font_weight(look.weight)
+        .text_color(look.name)
         .child(title)
 }

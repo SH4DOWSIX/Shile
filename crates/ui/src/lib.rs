@@ -5,6 +5,7 @@
 //! - [`metrics`]: every fixed size and font size.
 //! - [`fonts`]: the bundled Inter and JetBrains Mono.
 //! - [`theme`]: the live theme (Light / Dark / System, accent), read with `cx.colors()`.
+//! - [`tab_look`]: how each tab style looks.
 //! - `component_theme`: makes gpui-component's controls match.
 //! - [`icons`]: every icon by name, and the [`icons::Assets`] source GPUI loads them from.
 //! - [`logo`]: Shile's logo, in its own colours.
@@ -18,6 +19,7 @@ pub mod icons;
 pub mod logo;
 pub mod metrics;
 pub mod palette;
+pub mod tab_look;
 pub mod theme;
 pub mod windows_menu;
 

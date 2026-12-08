@@ -19,6 +19,8 @@ pub const PICTURE_ABOUT: &str =
     "An example that changes with your choices. These aren't your files.";
 /// The picture's tab.
 pub const PICTURE_FOLDER: &str = "Documents";
+/// The tab beside it.
+pub const PICTURE_OTHER_TAB: &str = "Pictures";
 /// Before the previewed file's name.
 pub const PICTURE_PREVIEW: &str = "Preview:";
 /// The picture while every section is off.
@@ -80,6 +82,39 @@ pub const SETTING_MICA: &str = "See-through title bar";
 pub const SETTING_MICA_ABOUT: &str = "Lets the desktop show softly through. Windows 11 only.";
 /// Its extra search words.
 pub const SETTING_MICA_KEYWORDS: [&str; 4] = ["mica", "transparent", "blur", "translucent"];
+/// Group in Appearance, and the setting in it (its choices are `TabStyle::label`).
+pub const SETTINGS_TABS: &str = "Tabs";
+pub const SETTING_TAB_STYLE: &str = "Tab style";
+/// Its extra search words: the styles' names too.
+pub const SETTING_TAB_STYLE_KEYWORDS: [&str; 14] = [
+    "tabs",
+    "look",
+    "shape",
+    "design",
+    "classic",
+    "floating",
+    "browser",
+    "underline",
+    "tinted",
+    "strip",
+    "outline",
+    "solid",
+    "slanted",
+    "blocks",
+];
+/// Setting in Tabs: a slider.
+pub const SETTING_TAB_FILL: &str = "Inactive tab background";
+/// Its description.
+pub const SETTING_TAB_FILL_ABOUT: &str = "How much the tabs you aren't looking at stand out.";
+/// Its extra search words.
+pub const SETTING_TAB_FILL_KEYWORDS: [&str; 6] = [
+    "tabs",
+    "strength",
+    "opacity",
+    "fill",
+    "transparent",
+    "visible",
+];
 /// Setting: UI scale (its choices are `UiScale::label`).
 pub const SETTING_UI_SCALE: &str = "Interface size";
 /// Its extra search words.

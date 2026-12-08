@@ -47,6 +47,8 @@ pub struct Palette {
     pub stripe: u32,
     /// Hover wash drawn over whatever is underneath.
     pub hover: Wash,
+    /// What the background of a tab that isn't open is a faint wash of.
+    pub tab_wash: u32,
     /// Text colour of a selected row.
     pub selected_text: u32,
     /// Opacity of the accent tint behind selected rows.
@@ -72,6 +74,7 @@ pub const DARK: Palette = Palette {
         rgb: 0xffffff,
         alpha: 0.045,
     },
+    tab_wash: 0xffffff,
     selected_text: 0xffffff,
     selection_alpha: 0.18,
 };
@@ -95,6 +98,7 @@ pub const LIGHT: Palette = Palette {
         rgb: 0x000000,
         alpha: 0.04,
     },
+    tab_wash: 0x000000,
     selected_text: 0x0b0c0e,
     selection_alpha: 0.14,
 };

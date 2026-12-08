@@ -29,6 +29,9 @@ mod section_list;
 mod shortcuts;
 mod sidebar;
 mod start_folder;
+mod tab_fill_slider;
+mod tab_picture;
+mod tab_style_tiles;
 mod theme_tiles;
 mod workspaces;
 

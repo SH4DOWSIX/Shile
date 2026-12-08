@@ -12,8 +12,10 @@ use shile_core::home_layout::HomeSection;
 use shile_core::sidebar_layout::Section;
 use shile_core::tags::Tag;
 use shile_ui::components::{FileIcon, section_heading, tag_dot, usage_bar};
+use shile_ui::tab_look::TabLook;
 use shile_ui::{ActiveColors as _, Colors, fonts, icons::Icon, metrics};
 
+use super::tab_picture;
 use crate::{settings, strings};
 
 /// What the picture shows.
@@ -129,7 +131,7 @@ pub fn render(subject: Subject, cx: &App) -> impl IntoElement + use<> {
                 .overflow_hidden()
                 .bg(c.bg)
                 .when(subject != Subject::Sidebar, |this| {
-                    this.child(tabs(tab, &c))
+                    this.child(tabs(tab, s, &c))
                 })
                 .child(inside),
         )
@@ -142,24 +144,18 @@ pub fn render(subject: Subject, cx: &App) -> impl IntoElement + use<> {
         )
 }
 
-/// The title bar with its one tab.
-fn tabs(title: &'static str, c: &Colors) -> Div {
-    h_flex()
-        .items_end()
-        .h(metrics::SETTINGS_PICTURE_BAR_HEIGHT)
-        .px(metrics::SETTINGS_KEY_GAP)
-        .bg(c.chrome)
-        .child(
-            h_flex()
-                .h(metrics::SETTINGS_PICTURE_TAB_HEIGHT)
-                .w(metrics::SETTINGS_PICTURE_TAB_WIDTH)
-                .px(metrics::SETTINGS_KEY_GAP)
-                .bg(c.surface)
-                .border_t_2()
-                .border_color(c.accent)
-                .text_size(metrics::TEXT_HEADING)
-                .child(title),
-        )
+/// The title bar: the open tab and another, in the chosen style.
+fn tabs(title: &'static str, s: &Settings, c: &Colors) -> Div {
+    let open = |_: &TabLook| div().truncate().child(title);
+    let other = |_: &TabLook| div().truncate().child(strings::PICTURE_OTHER_TAB);
+    tab_picture::title_bar(
+        (s.tab_style, s.inactive_tab_fill),
+        metrics::SETTINGS_PICTURE_BAR_HEIGHT,
+        metrics::SETTINGS_PICTURE_TAB_WIDTH,
+        [&open, &other],
+        c,
+    )
+    .text_size(metrics::TEXT_HEADING)
 }
 
 /// The example folder, as the settings show it, and the preview pane's line.

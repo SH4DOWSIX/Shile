@@ -66,6 +66,7 @@ pub mod shrink;
 pub mod sidebar_layout;
 pub mod sort;
 pub mod split;
+pub mod tab_style;
 pub mod tabs;
 pub mod tags;
 pub mod thumbnails;

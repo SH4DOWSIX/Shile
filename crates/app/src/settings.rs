@@ -137,7 +137,7 @@ pub fn observe<V: 'static>(
 }
 
 /// Changes the settings, applies what's visible (theme, accent, backdrop,
-/// UI scale and shortcuts), and saves in the background.
+/// UI scale, tab style and shortcuts), and saves in the background.
 pub fn update(cx: &mut App, change: impl FnOnce(&mut Settings)) {
     let state = cx.global_mut::<AppSettings>();
     let before = state.current.clone();
@@ -151,6 +151,12 @@ pub fn update(cx: &mut App, change: impl FnOnce(&mut Settings)) {
     shile_ui::theme::set_choice(snapshot.theme, snapshot.accent, cx);
     shile_ui::theme::want_backdrop(snapshot.mica, cx);
     shile_ui::theme::set_scale(snapshot.ui_scale, cx);
+    if (snapshot.tab_style, snapshot.inactive_tab_fill)
+        != (before.tab_style, before.inactive_tab_fill)
+    {
+        // Every window's tabs.
+        cx.refresh_windows();
+    }
     if snapshot.shortcuts != before.shortcuts {
         crate::custom_keys::apply(cx);
     }

@@ -13,6 +13,7 @@ mod menu;
 mod menu_aware_tooltip;
 mod section;
 mod segmented;
+mod tab_shape;
 mod tag_dots;
 mod varied_list;
 
@@ -28,5 +29,6 @@ pub use menu::{MenuItem, menu_heading};
 pub use menu_aware_tooltip::{no_tooltip, note_menu_opened, text_tooltip};
 pub use section::{section_heading, usage_bar};
 pub use segmented::Segmented;
+pub use tab_shape::{tab_background, tab_divider, tab_frame, tab_shape};
 pub use tag_dots::{tag_dot, tag_dots};
 pub use varied_list::{VariedList, varied_list};

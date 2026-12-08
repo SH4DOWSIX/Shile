@@ -6,6 +6,10 @@ Only `### headings`, `- points` (each on one line) and plain lines are shown.
 
 ## 0.1.1
 
+### Tabs
+- Choose how tabs look in Settings ▸ Appearance: ten styles, from classic to floating, slanted or filled with your accent colour
+- Tabs you aren't looking at are easier to see, and a slider sets how much their background shows
+
 ### Search
 - Back and Forward return to your search results, just as you left them, or to a folder you had filtered
 - Search the whole PC straight from the Home page

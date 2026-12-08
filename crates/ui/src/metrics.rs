@@ -80,6 +80,45 @@ pub const TAB_WIDTH: Rems = dp(190.);
 pub const TAB_RADIUS: Rems = dp(8.);
 /// Thickness of the accent bar on top of the active tab.
 pub const TAB_ACCENT_BAR: Rems = dp(2.);
+/// Space between tabs.
+pub const TAB_GAP: Rems = dp(2.);
+/// Extra space after the last pinned tab, setting the pinned group apart.
+pub const TAB_PINNED_GAP: Rems = dp(4.);
+/// Space before a tab's icon.
+pub const TAB_PADDING_LEFT: Rems = dp(12.);
+/// Space after a tab's ✕.
+pub const TAB_PADDING_RIGHT: Rems = dp(6.);
+/// Height of a tab that doesn't touch the toolbar (styles Floating, Tinted, Outline and Solid).
+pub const TAB_FLOATING_HEIGHT: Rems = dp(30.);
+/// Space between such tabs.
+pub const TAB_FLOATING_GAP: Rems = dp(4.);
+/// How opaque an inactive tab's background is at the setting's 100 % (at its usual 15 %: 1.2 %).
+/// Any more and names wouldn't be readable enough under the mouse.
+pub const TAB_INACTIVE_MOST: f32 = 0.08;
+/// How much more opaque it is under the mouse.
+pub const TAB_INACTIVE_HOVER: f32 = 0.018;
+/// Style Underline: how far in from the tab's sides its line starts.
+pub const TAB_UNDERLINE_INSET: Rems = dp(10.);
+/// Style Tinted: how strong the fill is.
+pub const TAB_TINT: f32 = 0.20;
+/// Style Tinted: how strong the outline is.
+pub const TAB_TINT_OUTLINE: f32 = 0.45;
+/// Style Strip: height of the box around the tabs.
+pub const TAB_STRIP_HEIGHT: Rems = dp(34.);
+/// Its corners.
+pub const TAB_STRIP_RADIUS: Rems = dp(9.);
+/// Space between its outline and the first and last tab.
+pub const TAB_STRIP_PADDING_X: Rems = dp(2.);
+/// Height of a tab in it.
+pub const TAB_STRIP_TAB_HEIGHT: Rems = dp(28.);
+/// Corners of a tab in it.
+pub const TAB_STRIP_TAB_RADIUS: Rems = dp(6.);
+/// Style Slanted: how far a tab's sides lean.
+pub const TAB_SLANT: Rems = dp(10.);
+/// Space before a slanted tab's icon (its middle, when narrow).
+pub const TAB_SLANTED_PADDING_LEFT: Rems = dp(16.);
+/// Space after a slanted tab's ✕, clear of the next tab.
+pub const TAB_SLANTED_PADDING_RIGHT: Rems = dp(14.);
 /// The narrowest a tab gets when many are open (they shrink from `TAB_WIDTH`): its folder icon.
 pub const TAB_MIN_WIDTH: Rems = dp(40.);
 /// A pinned tab: its icon, then a small pin.
@@ -258,6 +297,18 @@ pub const SETTINGS_TILE_LINE_GAP: Rems = dp(6.);
 pub const SETTINGS_TILE_NAME_PADDING_X: Rems = dp(10.);
 /// Padding above and below a tile's name.
 pub const SETTINGS_TILE_NAME_PADDING_Y: Rems = dp(6.);
+/// Width of a tab style's tile; the tiles wrap.
+pub const SETTINGS_TAB_TILE_WIDTH: Rems = dp(130.);
+/// Height of the title bar in it.
+pub const SETTINGS_TAB_TILE_BAR_HEIGHT: Rems = dp(32.);
+/// Height of the strip of toolbar under that.
+pub const SETTINGS_TAB_TILE_TOOLBAR_HEIGHT: Rems = dp(10.);
+/// Width of each tab in it.
+pub const SETTINGS_TAB_TILE_TAB_WIDTH: Rems = dp(50.);
+/// Length of a slider in a row.
+pub const SETTINGS_SLIDER_WIDTH: Rems = dp(160.);
+/// Width of its value after it, so the slider stays put.
+pub const SETTINGS_SLIDER_VALUE_WIDTH: Rems = dp(44.);
 /// Width of the panel with the picture.
 pub const SETTINGS_PICTURE_WIDTH: Rems = dp(296.);
 /// Its padding at the sides.
@@ -266,9 +317,7 @@ pub const SETTINGS_PICTURE_PADDING_X: Rems = dp(16.);
 pub const SETTINGS_PICTURE_RADIUS: Rems = dp(9.);
 /// Height of the picture's title bar.
 pub const SETTINGS_PICTURE_BAR_HEIGHT: Rems = dp(26.);
-/// Height of its tab.
-pub const SETTINGS_PICTURE_TAB_HEIGHT: Rems = dp(21.);
-/// Width of its tab.
+/// Width of each of its tabs.
 pub const SETTINGS_PICTURE_TAB_WIDTH: Rems = dp(96.);
 /// Padding at the sides of the picture's rows.
 pub const SETTINGS_PICTURE_ROW_PADDING_X: Rems = dp(12.);

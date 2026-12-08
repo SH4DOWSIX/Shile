@@ -24,6 +24,7 @@ use crate::session::{NewTabShows, StartIn};
 use crate::shortcuts::CustomKeys;
 use crate::sidebar_layout::SidebarLayout;
 use crate::sort::SortOrder;
+use crate::tab_style::{InactiveFill, TabStyle};
 use crate::ui_scale::UiScale;
 use crate::view_layout::{IconSize, Layout};
 use crate::visibility::Visibility;
@@ -73,6 +74,12 @@ pub struct Settings {
     /// bar. Windows 10 and early Windows 11 keep the solid title bar.
     #[serde(deserialize_with = "lenient")]
     pub mica: bool,
+    /// How tabs look.
+    #[serde(deserialize_with = "lenient")]
+    pub tab_style: TabStyle,
+    /// How much the background of the tabs that aren't open shows.
+    #[serde(deserialize_with = "lenient")]
+    pub inactive_tab_fill: InactiveFill,
     /// How tightly the file list's rows are packed.
     #[serde(deserialize_with = "lenient")]
     pub row_density: RowDensity,
@@ -169,6 +176,8 @@ impl Default for Settings {
             hide_preview_pane: false,
             hide_folder_sizes: false,
             mica: false,
+            tab_style: TabStyle::default(),
+            inactive_tab_fill: InactiveFill::default(),
             row_density: RowDensity::default(),
             shade_alternate_rows: false,
             expand_folders_in_list: false,
@@ -312,6 +321,31 @@ mod tests {
         assert_eq!(settings.row_density, RowDensity::Standard);
         assert!(!settings.shade_alternate_rows);
         assert_eq!(settings.theme, ThemePreference::Dark);
+    }
+
+    #[test]
+    fn the_tab_style_is_kept_and_a_missing_or_bad_one_is_classic() {
+        let read = |text: &str| serde_json::from_str::<Settings>(text).ok();
+        let old = read(r#"{"theme":"dark"}"#);
+        assert_eq!(old.map(|s| s.tab_style), Some(TabStyle::Classic));
+        let bad = read(r#"{"tab_style":"wobbly","inactive_tab_fill":"lots","theme":"dark"}"#);
+        assert_eq!(
+            bad.as_ref().map(|s| s.inactive_tab_fill),
+            Some(InactiveFill::default())
+        );
+        assert_eq!(
+            bad.map(|s| (s.tab_style, s.theme)),
+            Some((TabStyle::Classic, ThemePreference::Dark))
+        );
+        for tab_style in TabStyle::ALL {
+            let settings = Settings {
+                tab_style,
+                inactive_tab_fill: InactiveFill::from_percent(60),
+                ..Settings::default()
+            };
+            let text = serde_json::to_string(&settings).unwrap_or_default();
+            assert_eq!(read(&text), Some(settings));
+        }
     }
 
     #[test]

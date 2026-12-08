@@ -56,6 +56,8 @@ pub struct Colors {
     pub stripe: Hsla,
     /// Hover wash, drawn over whatever is underneath.
     pub hover: Hsla,
+    /// What the background of a tab that isn't open is a faint wash of ([`crate::tab_look`]).
+    pub tab_wash: Hsla,
     /// The accent colour (active tab bar, folder icons, drive bars, focus rings, app mark).
     pub accent: Hsla,
     /// The accent at 20 % opacity: the fill inside folder icons.
@@ -156,6 +158,7 @@ impl Colors {
             chip: solid(p.chip),
             stripe: solid(p.stripe),
             hover: wash(p.hover),
+            tab_wash: solid(p.tab_wash),
             accent: solid(accent_rgb),
             accent_fill: wash(Wash {
                 rgb: accent_rgb,

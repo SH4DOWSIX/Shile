@@ -272,6 +272,14 @@ pinned group at the left, moves tabs within their group, inserts, closes others 
 and `pane/tab_menu.rs` (the right-click menu, gpui-component's `PopupMenu`). A closed folder tab
 keeps its `History`; `ExplorerView::with_history` starts a view from one.
 
+Tab styles (0.1.1): `core::tab_style` (`TabStyle`, `InactiveFill`: how much inactive tabs' background
+shows; `Settings::tab_style`, `inactive_tab_fill`). `ui::tab_look` (values only: `RowLook` for the row,
+`TabLook` for a tab that's open, open on the other side or inactive; tests for contrast) and
+`ui::components::tab_shape` (draws them; Browser's and Slanted's shapes are paths; a `zoom` for small
+pictures). Used by `pane::tab_strip` and, in `app::settings_page`, `tab_picture` (a small title bar, for
+`picture` and `tab_style_tiles`). `tab_fill_slider` is the slider's row. `settings::update` redraws every
+window when either changes. A new style: `TabStyle`, then `tab_look`.
+
 Tabs between windows (Phase 2 task 15b): `core::tabs::drop_index` (where a tab let go at x lands
 among tab middles; tested). `platform::pointer::window_under_pointer` (Windows' topmost window
 under the mouse and the mouse's place in it, physical pixels). `pane/tab_moves.rs` (`MovedTab`:
@@ -1786,6 +1794,8 @@ cannot change any file, so it is safe to use daily from the start.
 | 2026-12-08 | **Default view in Settings** (owner). Files and folders ▸ Folders gains "Show folders as" (Details or Icons), "Picture size" and "Group folders by" beside "Sort folders by"; folders with their own view keep it. Columns isn't offered: it's a tab's mode, never a default (2026-12-05). |
 | 2026-12-08 | **Only the public repository from now on** (owner). `shile-private` is locked and kept to look back on. Pushing to the public one still needs the owner's word each time. |
 | 2026-12-08 | **The folder tree folds when opened with the arrows too** (owner: it was still messy; with "Open to the current folder" off it never folded). Replaces "folders opened with the arrows alone aren't folded" above. At most four levels show below a drive or below the "folders above" row. Claude's choices: each drive folds on its own; opening another part of a drive closes what was open deeper than that elsewhere on it; closing the folder the tree starts from goes back up; the sidebar scrolls along so the clicked row stays put where it can. |
+| 2026-12-08 | **Tab styles** (owner, after seeing the mockups: all of them, and more, with the user picking one in Settings; inactive tabs always have a faint see-through fill, not only on hover). Built the same day: §12, "Tab styles task list". They go into 0.1.1, which waits for them. Claude's choices: ten styles, Classic (today's) as the default, the names, the last four styles (E6 to E9). |
+| 2026-12-08 | **A slider for how much inactive tabs' background shows** (owner), under the tab styles in Settings. Claude's choices: 0 to 100 % in steps of 5, for every style alike; 15 % is the faint look the owner had settled on and the default; 100 % is 8 % opaque, the most that keeps names readable. |
 
 ## 11. Open questions for the owner
 
@@ -1801,7 +1811,11 @@ None at the moment.
 
 **Folded tree, draggable pane widths, default view settings: built 2026-12-08, waiting for the owner to try them** (§10, §5). The tree now folds with the arrows too, after the owner found it didn't; checked by script with "Open to the current folder" off, seven levels deep. Tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox: a folder 11 levels deep (folded, unfolded, tooltips), both edges dragged, double-click on the sidebar's, the preview pane dragged past the columns, side by side with a wide sidebar, the new settings, Icons as the default with one folder kept on Details. Not tried: top / bottom split, another interface size, light theme, two windows, a Windows preview (PDF) while its pane is dragged.
 
-**Next:** once the owner is happy, version 0.1.1 (its part is in `CHANGELOG.md`; the version in `Cargo.toml` isn't raised yet; publishing: §5, Updates, and Phase 7 task 8 "Later changes", only with the owner's word).
+**Tab styles, and a slider for inactive tabs' background: built and pushed 2026-12-08 (owner's word)** (the task list "Tab styles" below; §10, §5, DESIGN.md "Tab styles"). Tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox: all ten styles in dark and light, at 80 % and 150 %, with Mica, crowded, left | right; top / bottom in Browser, Strip and Blocks; a tab dragged along the row (five styles); ✕ on hover (Slanted); the tiles, the slider, both reset arrows, the settings search, the page wide and narrow; the slider at 0, 50 and 100 % (four styles). **Not tried**: files dragged over a tab, a tab dragged out of its window, two windows. Known: in dark, with the slider from about half way, inactive tabs are as light as or lighter than the open one in the styles whose open tab is `surface` (Classic, Browser, Slanted, Blocks). E6 to E9 (Outline, Solid, Slanted, Blocks) are in; the owner was asked whether all four stay and hasn't said.
+
+**Next: build 0.1.1** (owner, 2026-12-08, in a new conversation).
+
+**0.1.1**: the version is raised and pushed with the tab styles; **no build started on GitHub, nothing published**. To do: run "Make a version" (§5, Updates), which makes a GitHub draft. The draft is seen only by the owner, who runs its installer over 0.1.0; "Check for updates" can't see a draft, so that way of updating can only be tried for real once 0.1.1 is published, only with the owner's word at that moment.
 
 **0.1.0 is published** (owner, 2026-12-08), built on GitHub from `public` at tag `v0.1.0` (in that repository only). Checked without signing in: the newest version's answer Shile asks for, both downloads (same fingerprints as the build's) and GitHub's proof of where they were made. The owner's banner is up. **Not tried: "Check for updates" in an installed Shile** (it should say 0.1.0 is the newest), and a real update: 0.1.1, with the search changes above, will be the first.
 
@@ -2006,6 +2020,74 @@ before task 5 too); nothing is lost.
 Fixed 2026-12-03 (owner report): the address bar reaches the window's left edge again, as in the
 mockup, in every split layout (§10). Checked by script with screenshots: one side, left | right
 (divider drag still lands under the mouse), top / bottom, settings page in the left side.
+
+### Tab styles task list (for 0.1.1) — work through in order
+
+**What the owner asked for (2026-12-08):** they like every tab mockup, so all of them go in, plus a few more good-looking
+ones, and the user picks one in Settings. And **inactive tabs must look like tabs**: today one is only an icon and text
+on the title bar until the mouse is over it. A see-through fill like the one seen on hover, but fainter, should always be there, in every style.
+
+**The styles.** Mockups: private design canvas, page "Tabs" (boards `Tabs*.dc.html`; their `LOOK` line has the exact
+values). All ten are there, inactive fill included (`--rest`, on hover `--rest2`).
+
+| Name | Mockup | The open tab |
+|---|---|---|
+| Classic (default) | Classic (`TabsToday`) | As now: 34 px, top corners 8 px, `surface`, joined to the toolbar, 2 px accent bar on top |
+| Floating | E1 | 30 px, centred in the title bar, 8 px corners all round, 4 px apart, `raised`, name in weight 500 |
+| Browser | E2 | 34 px, `surface`, its bottom corners curve outwards (8 px) into the toolbar, no bar |
+| Underline | E3 | The title bar's full height, square, name in weight 600, 2 px accent line at the bottom, 10 px in from the sides |
+| Tinted | E4 | Floating's shape, accent at 20 % with a 1 px accent outline at 45 % |
+| Strip | E5 | All tabs in one rounded box (34 px, `panel`, 1 px `border`, 3 px padding, 9 px corners); the open one `raised`, 28 px, 6 px corners, a small shadow |
+| Outline | E6 | Floating's shape, no fill, 1 px accent outline; inactive tabs a 1 px `border` one |
+| Solid | E7 | Fully round ends, filled with the accent; name, icon and ✕ near-black or white, whichever reads better (the primary button's rule) |
+| Slanted | E8 | 34 px, both sides leaning the same way (10 px) so neighbours fit together 2 px apart, `surface`, joined to the toolbar, 2 px accent bar on top |
+| Blocks | E9 | The title bar's full height, square, no gaps, 1 px `border` lines between tabs, `surface`, 2 px accent bar on top |
+
+The owner asked for all of Classic and E1 to E5. E6 to E9 are Claude's ideas, mocked up afterwards: **ask the owner whether
+all four stay** if they haven't said. Names, and Classic as the default (so nobody's Shile changes by itself), are Claude's choices.
+
+**Rules for every style**
+- **Inactive tabs**: always a see-through fill in the style's own shape, **barely there**: 1.2 % (white in dark,
+  black in light); on hover 3 %. (The owner had it toned down twice, from 4.5 % and then 2.2 %: don't make it stronger.) See-through, not solid, so the title bar (and Mica) shows through. New theme
+  tokens for both, light and dark; check they can be seen on `chrome`, on `panel` (Strip) and over Mica, and that names
+  keep 4.5:1. With a fill on every tab, Browser needs no divider lines: a 2 px gap instead.
+- **Side by side**: only the side in use shows the accent (`Place::in_use`). On the other side the open tab uses `chip`
+  grey instead, and must still differ from its inactive tabs, in Tinted, Outline and Solid too. In Floating and Strip
+  only the icon changes, as in the mockups.
+- **✕ on inactive tabs**: Classic always shows it, as now; the others on hover only, as in the mockups (its space stays
+  reserved, so names don't move).
+- Everything else stays: widths, shrinking to 40 px, scrolling, pinned tabs, right-click menu, middle click, drag marks,
+  the drop outline (it takes the style's corners), tooltips, at least 48 px of title bar to drag the window by.
+
+**Tasks**
+1. [x] **The setting**: `core::tab_style` (`TabStyle`, `ALL`, `label`, like `core::row_density`), `Settings::tab_style`,
+   default Classic. Tests: an old settings file without it, an unknown value (Classic, and the other settings kept), each
+   style saved and read back.
+2. [x] **The looks in one place**: a `ui` module, `tab_look`, turning a `TabStyle` plus open / in use into shape and
+   colours (height, corners, gap, fill, hover fill, outline, line, text and icon colours, font weight, ✕ always or on
+   hover). Sizes in `metrics`, colours from the theme. Both the real tabs and the settings page's pictures use it, so there's
+   no second version. Tests: text contrast for every style, light and dark, for every built-in accent.
+3. [x] **The real tabs**: `app::pane::tab_strip` draws from `tab_look`. First Classic with the new inactive fill, then the
+   plain shapes (Floating, Tinted, Outline, Solid, Underline, Blocks), then Strip (a box around the tabs, which must shrink
+   and scroll with them, the `+` outside it), then the two that need drawn shapes (Browser's outward corners, Slanted). Watch out:
+   the tab has `overflow_hidden` and the row scrolls, so both cut off anything drawn outside a tab: leave room inside the tab
+   or the row. A slanted tab's clickable area may stay a rectangle. Move the drawn shapes to a module of their own.
+   Also check who else uses `TAB_HEIGHT` / `TAB_RADIUS`: `tab_moving` (where a new window opens under the mouse),
+   `ui::components::drag_chip`, and `shell::split`'s bottom row (38 px, not the title bar's 42: the full-height and centred
+   styles must fit both).
+4. [x] **Settings ▸ Appearance**: "Tab style" as small picture tiles, like the theme's (`settings_page::theme_tiles`), in
+   a module of its own, `tab_style_tiles`: each shows an open tab and an inactive one; they wrap, the one in use has the
+   accent outline. Found by the settings search, the reset arrow works, and the picture at the right
+   (`settings_page::picture`, its `tabs`) shows the chosen style with an inactive tab beside the open one. Changes show at once
+   in every window.
+5. [x] **Check by script with screenshots** (sandbox, `APPDATA` pointed at a scratch folder): all ten styles in dark and
+   light; inactive, hovered, pinned, one tab, so many that they shrink and scroll; left | right and top / bottom; a tab
+   dragged along the row and out of the window; files dragged over a tab; 80 % and 150 % interface size; Mica on; the settings
+   page wide and narrow. Look at each picture and fix what isn't nice.
+6. [x] **Finish**: DESIGN.md (the Tabs row, the new tokens, and the accent rule, which now says "never for large areas":
+   Tinted and Solid are the exception, since the user picks them), §5 and §10 here, a point in `CHANGELOG.md` under 0.1.1
+   (choose how tabs look, in Settings ▸ Appearance; inactive tabs are easier to see). fmt, clippy, tests, review of the
+   changes, a final build. Then the owner tries it; after that, 0.1.1 (§12).
 
 ### How to build and check (for any session)
 - `cargo test --workspace`, `cargo clippy --workspace --all-targets` (must be warning-free),
@@ -3541,3 +3623,7 @@ them at all.
 - 2026-12-08 — Those three committed and pushed to the public repository (owner's word); the private one is locked, work goes on on
   the branch `public` (Phase 7 task 8, "Later changes"). Next: §12.
 - 2026-12-08 — The folder tree also folds for folders opened with the arrows (`core::folder_tree::fold`); pushed (owner's word). Next: §12.
+- 2026-12-08 — Version raised to 0.1.1 on this PC only, then put on hold (owner): tab mockups made, and a plan for ten tab styles to
+  pick from in Settings. No code yet. Next: the tab styles, then 0.1.1 (§12).
+- 2026-12-08 — Ten tab styles and the slider for inactive tabs' background built, pushed with version 0.1.1 (owner's word). Next: build
+  0.1.1 (§12).
