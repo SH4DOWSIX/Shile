@@ -7,9 +7,8 @@
 //! waits and the PC never feels slow. Each thread first starts watching the whole drive (one
 //! watcher thread serves them all), then runs the drive's keeper
 //! ([`shile_core::search::index::keeper`]): load the saved list
-//! (`%APPDATA%\Shile\index\C.index`, S10) or read the drive, follow its changes, save just those now
-//! and then (`C.changes`), and read the drive again shortly after start and whenever changes were
-//! lost.
+//! (`%APPDATA%\Shile\index\C.index`, S10) and catch up on what changed since from Windows' change
+//! journal, or read the drive; follow its changes, and save just those now and then (`C.changes`).
 //! Every new state reaches [`SearchIndex`], whose lists searches use.
 //!
 //! Turning the index off, or changing the drive ticks, stops every helper and (if it's still on)
@@ -35,9 +34,10 @@ use parking_lot::Mutex;
 use shile_core::changes::WatchEvent;
 use shile_core::data_folder::app_data_dir;
 use shile_core::search::index::{
-    IndexChoice, KeepJob, LiveIndex, Progress, Report, Timing, keeper, store,
+    IndexChoice, Journal, KeepJob, LiveIndex, Progress, Report, Timing, keeper, store,
 };
 use shile_platform::Watcher;
+use shile_platform::change_journal::ChangeJournal;
 use shile_platform::listing::WindowsFs;
 
 use crate::settings;
@@ -75,7 +75,7 @@ pub enum DriveStatus {
     Reading(Progress),
     /// The list matches the drive and its changes are followed.
     Current,
-    /// The list may have missed changes; the drive will be read again shortly.
+    /// The list may have missed changes; it's brought up to date shortly.
     Stale,
     /// Watching the drive stopped (the reason); tried again in a minute.
     Unwatched(String),
@@ -443,12 +443,14 @@ fn keep_drive(
     let threads = std::thread::available_parallelism()
         .map_or(2, |n| n.get())
         .min(MAX_READING_THREADS);
+    let journal = ChangeJournal::of(&root);
     let job = KeepJob {
         root: root.clone(),
         volume: shile_platform::drives::serial(&root).unwrap_or(0),
         file,
         threads,
         prepare_thread: &shile_platform::background::lower_this_thread,
+        journal: journal.as_ref().map(|journal| journal as &dyn Journal),
         timing: Timing::default(),
         read_now,
     };

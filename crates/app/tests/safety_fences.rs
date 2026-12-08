@@ -207,6 +207,9 @@ fn files_are_written_only_by_the_engine_and_shiles_own_files() {
             "platform/src/file_facts.rs",
             // The numbers tagged items are found by: the same, attributes only.
             "platform/src/file_ids.rs",
+            // The change journal: a drive's root opened to list it and read its attributes only,
+            // sharing everything; the journal is asked and read, never made or changed.
+            "platform/src/change_journal.rs",
         ],
     );
 }

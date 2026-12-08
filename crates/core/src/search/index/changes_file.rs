@@ -8,13 +8,17 @@
 //! list safe: it's swapped in first and the old changes removed afterwards, and if Shile ends in
 //! between, the changes left over no longer fit and are ignored.
 //!
-//! Losing the file costs little (the drive is read again anyway), so nothing in it is trusted: it
+//! It also says up to where in Windows' change journal the list and these changes are complete
+//! ([`Complete`]), so the next start can catch up from there. That's why there's a file, with no
+//! changes in it, straight after a new list is saved too.
+//!
+//! Losing the file costs little (the drive is read again), so nothing in it is trusted: it
 //! ends with a fingerprint of everything before it, and every number, flag and path is checked as
 //! well, so a damaged file is refused, never a crash or a path outside the drive.
 //!
 //! Layout, little-endian: `SHILECHG`, format version (u32), the list's fingerprint (32 bytes),
-//! room for the change journal's number and position (2 × u64, 0 for now, not read yet), how many
-//! are gone, updated and added (u32 each), the gone items' numbers (u32 each, rising), per updated
+//! the change journal's number and position and when the drive was last read in full in seconds since
+//! 1970 (3 × u64; the number is 0 when nothing is known of the journal), how many are gone, updated and added (u32 each), the gone items' numbers (u32 each, rising), per updated
 //! item its number (u32, rising) and facts, per added item its path below the root (u32 length +
 //! UTF-8) and facts, then the fingerprint of all of that (32 bytes). Facts are flags (u8), size
 //! (u64) and date (u32).
@@ -22,7 +26,10 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use super::build::seconds;
+use super::journal::JournalMark;
 use super::live::{Added, Changes, LiveIndex};
 use super::saved_file::{self, Fingerprint, Flush, LoadError, Reader, Saved, count};
 use super::{Facts, ItemFlags, ItemId, NameIndex};
@@ -30,9 +37,16 @@ use super::{Facts, ItemFlags, ItemId, NameIndex};
 /// The first bytes of every changes file.
 const MAGIC: &[u8; 8] = b"SHILECHG";
 /// The layout's version; a file with another one isn't used.
-pub const FORMAT_VERSION: u32 = 1;
-/// The room kept for the change journal's number and position.
-const JOURNAL_ROOM: usize = 16;
+pub const FORMAT_VERSION: u32 = 2;
+
+/// Up to where a list and the changes beside it are complete.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Complete {
+    /// Everything the change journal notes before this is in them.
+    pub mark: JournalMark,
+    /// When the drive was last read in full.
+    pub last_read: SystemTime,
+}
 
 /// The changes file that goes with the list saved at `list_file` (`C.index` → `C.changes`).
 pub fn file_for(list_file: &Path) -> PathBuf {
@@ -49,25 +63,36 @@ pub fn remove(path: &Path) -> std::io::Result<()> {
     saved_file::remove(path)
 }
 
-/// `list` (saved with fingerprint `list_id`) with the changes saved at `path`, checking all of it.
+/// `list` (saved with fingerprint `list_id`) with the changes saved at `path`, checking all of it,
+/// and up to where they're complete, if that was known.
 pub fn load(
     path: &Path,
     list: &Arc<NameIndex>,
     list_id: Fingerprint,
-) -> Result<LiveIndex, LoadError> {
-    let changes = decode(&saved_file::read(path)?, list, list_id)?;
-    Ok(LiveIndex::with_changes(list.clone(), changes))
+) -> Result<(LiveIndex, Option<Complete>), LoadError> {
+    let (changes, complete) = decode(&saved_file::read(path)?, list, list_id)?;
+    Ok((LiveIndex::with_changes(list.clone(), changes), complete))
 }
 
 /// The changes `live` keeps beside its list (saved with fingerprint `list_id`), as the file's
-/// bytes. The same changes always give the same bytes.
-pub fn encode(live: &LiveIndex, list_id: Fingerprint) -> std::io::Result<Vec<u8>> {
+/// bytes, with up to where they're `complete` (`None` if not known). The same always gives the same
+/// bytes.
+pub fn encode(
+    live: &LiveIndex,
+    list_id: Fingerprint,
+    complete: Option<Complete>,
+) -> std::io::Result<Vec<u8>> {
     let changes = live.kept();
     let mut out = Vec::new();
     out.extend(MAGIC);
     out.extend(FORMAT_VERSION.to_le_bytes());
     out.extend(list_id.0);
-    out.extend([0; JOURNAL_ROOM]);
+    let (journal, position, last_read) = complete.map_or((0, 0, 0), |c| {
+        (c.mark.journal, c.mark.position, seconds(c.last_read))
+    });
+    for number in [journal, position, last_read] {
+        out.extend(number.to_le_bytes());
+    }
     out.extend(count(changes.gone.len())?);
     out.extend(count(changes.updated.len())?);
     out.extend(count(changes.added.len())?);
@@ -109,7 +134,11 @@ fn read_facts(r: &mut Reader<'_>) -> Result<Facts, LoadError> {
 }
 
 /// The changes in a file's bytes, checked against the `list` they must belong to.
-fn decode(bytes: &[u8], list: &NameIndex, list_id: Fingerprint) -> Result<Changes, LoadError> {
+fn decode(
+    bytes: &[u8],
+    list: &NameIndex,
+    list_id: Fingerprint,
+) -> Result<(Changes, Option<Complete>), LoadError> {
     let mut r = Reader { rest: bytes };
     if r.take(MAGIC.len()).ok() != Some(MAGIC.as_slice()) {
         return Err(LoadError::Damaged("it isn't a Shile changes file"));
@@ -126,12 +155,19 @@ fn decode(bytes: &[u8], list: &NameIndex, list_id: Fingerprint) -> Result<Change
     if r.array()? != list_id.0 {
         return Err(LoadError::OtherList);
     }
-    read_changes(&mut r, list)
+    let mark = JournalMark {
+        journal: r.u64()?,
+        position: r.u64()?,
+    };
+    let last_read = UNIX_EPOCH
+        .checked_add(Duration::from_secs(r.u64()?))
+        .ok_or(LoadError::Damaged("the last read has no real date"))?;
+    let complete = (mark.journal != 0).then_some(Complete { mark, last_read });
+    Ok((read_changes(&mut r, list)?, complete))
 }
 
-/// Everything after the list's fingerprint, up to the file's own.
+/// The changes themselves, up to the file's own fingerprint.
 fn read_changes(r: &mut Reader<'_>, list: &NameIndex) -> Result<Changes, LoadError> {
-    r.take(JOURNAL_ROOM)?;
     let (gone_count, updated_count, added_count) = (r.len()?, r.len()?, r.len()?);
     let gone = r.many(gone_count, u32::from_le_bytes)?;
     if !gone.is_sorted_by(|a, b| a < b) {

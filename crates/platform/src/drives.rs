@@ -131,6 +131,27 @@ pub fn serial(root: &Path) -> Option<u32> {
     Some(serial)
 }
 
+/// The drive's file system (`NTFS`, `exFAT`…). `None` if the drive doesn't answer.
+pub fn file_system(root: &Path) -> Option<String> {
+    let wide = long_path::wide(root);
+    let mut name = [0u16; 32];
+    // SAFETY: `wide` is a null-terminated root path; `name` is a writable buffer whose length the
+    // binding passes along. Nothing else is requested.
+    unsafe {
+        GetVolumeInformationW(
+            PCWSTR(wide.as_ptr()),
+            None,
+            None,
+            None,
+            None,
+            Some(&mut name),
+        )
+    }
+    .ok()?;
+    let len = name.iter().position(|&c| c == 0).unwrap_or(name.len());
+    Some(String::from_utf16_lossy(name.get(..len)?))
+}
+
 fn volume_label(root: &Path) -> Option<String> {
     let wide = long_path::wide(root);
     let mut name = [0u16; 261];

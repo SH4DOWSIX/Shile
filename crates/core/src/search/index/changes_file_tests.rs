@@ -9,6 +9,14 @@ use crate::fake::FakeFs;
 use crate::file_ops::{Action, Writer as _, quiet};
 use crate::search::index::{BuildJob, ChangeBatch, build, store};
 
+const COMPLETE: Option<Complete> = Some(Complete {
+    mark: JournalMark {
+        journal: 0x01dc_0000_1234_5678,
+        position: 987_654_321,
+    },
+    last_read: UNIX_EPOCH,
+});
+
 fn read(fs: &FakeFs, at: u64) -> (Arc<NameIndex>, Fingerprint) {
     let job = BuildJob {
         root: r"C:\".into(),
@@ -68,7 +76,7 @@ fn resealed(bytes: &[u8], change: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
 }
 
 /// Where the three counts start.
-const COUNTS: usize = 8 + 4 + Fingerprint::LEN + JOURNAL_ROOM;
+const COUNTS: usize = 8 + 4 + Fingerprint::LEN + 3 * 8;
 /// Where the items gone start.
 const ITEMS: usize = COUNTS + 12;
 
@@ -82,15 +90,16 @@ fn changes_come_back_exactly_as_saved() {
         load(&path, live.list(), id),
         Err(LoadError::Missing)
     ));
-    let bytes = encode(&live, id).expect("encoded");
+    let bytes = encode(&live, id, COMPLETE).expect("encoded");
     for flush in [Flush::Wait, Flush::Later] {
         let saved = save(&bytes, &path, flush).expect("saved");
         assert_eq!(saved.bytes, bytes.len() as u64);
         assert_eq!(saved.fingerprint, Fingerprint::of(&bytes));
     }
-    let back = load(&path, live.list(), id).expect("loaded");
+    let (back, complete) = load(&path, live.list(), id).expect("loaded");
+    assert_eq!(complete, COMPLETE);
     assert_eq!(back.kept(), live.kept());
-    assert_eq!(encode(&back, id).expect("encoded"), bytes);
+    assert_eq!(encode(&back, id, COMPLETE).expect("encoded"), bytes);
     let left = std::fs::read_dir(path.parent().expect("folder")).expect("listed");
     assert_eq!(left.count(), 1, "no temporary file left behind");
 }
@@ -99,15 +108,18 @@ fn changes_come_back_exactly_as_saved() {
 fn no_changes_round_trip_too() {
     let (live, id) = changed();
     let none = LiveIndex::new(live.list().clone());
-    let bytes = encode(&none, id).expect("encoded");
+    let bytes = encode(&none, id, COMPLETE).expect("encoded");
     let back = decode(&bytes, live.list(), id).expect("loaded");
-    assert_eq!(back, Changes::default());
+    assert_eq!(back, (Changes::default(), COMPLETE));
+    let unknown = encode(&none, id, None).expect("encoded");
+    let back = decode(&unknown, live.list(), id).expect("loaded");
+    assert_eq!(back, (Changes::default(), None));
 }
 
 #[test]
 fn another_lists_changes_are_refused() {
     let (live, id) = changed();
-    let bytes = encode(&live, id).expect("encoded");
+    let bytes = encode(&live, id, COMPLETE).expect("encoded");
     // The same drive with the same items, read a second later.
     let fs = FakeFs::new();
     fs.add_file(r"C:\Docs\old.txt", 10)
@@ -124,7 +136,7 @@ fn another_lists_changes_are_refused() {
 #[test]
 fn another_version_or_another_file_is_refused() {
     let (live, id) = changed();
-    let bytes = encode(&live, id).expect("encoded");
+    let bytes = encode(&live, id, COMPLETE).expect("encoded");
     let newer = resealed(&bytes, |body| body[8] = 99);
     assert!(matches!(
         decode(&newer, live.list(), id),
@@ -141,7 +153,7 @@ fn another_version_or_another_file_is_refused() {
 #[test]
 fn any_damaged_byte_or_wrong_length_is_refused() {
     let (live, id) = changed();
-    let bytes = encode(&live, id).expect("encoded");
+    let bytes = encode(&live, id, COMPLETE).expect("encoded");
     for at in 0..bytes.len() {
         let mut damaged = bytes.clone();
         damaged[at] ^= 0x01;
@@ -165,11 +177,11 @@ fn any_damaged_byte_or_wrong_length_is_refused() {
 #[test]
 fn no_nonsense_behind_a_fitting_fingerprint_can_crash_it() {
     let (live, id) = changed();
-    let bytes = encode(&live, id).expect("encoded");
+    let bytes = encode(&live, id, COMPLETE).expect("encoded");
     for at in COUNTS..bytes.len() - Fingerprint::LEN {
         for flip in [0x01, 0x80, 0xff] {
             let odd = resealed(&bytes, |body| body[at] ^= flip);
-            let Ok(changes) = decode(&odd, live.list(), id) else {
+            let Ok((changes, _)) = decode(&odd, live.list(), id) else {
                 continue;
             };
             let back = LiveIndex::with_changes(live.list().clone(), changes);
@@ -185,7 +197,7 @@ fn no_nonsense_behind_a_fitting_fingerprint_can_crash_it() {
 #[test]
 fn unknown_items_and_flags_are_refused() {
     let (live, id) = changed();
-    let bytes = encode(&live, id).expect("encoded");
+    let bytes = encode(&live, id, COMPLETE).expect("encoded");
     let refused = |at: usize, new: &[u8]| {
         let odd = resealed(&bytes, |body| body[at..at + new.len()].copy_from_slice(new));
         matches!(decode(&odd, live.list(), id), Err(LoadError::Damaged(_)))

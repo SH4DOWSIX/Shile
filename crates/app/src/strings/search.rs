@@ -55,7 +55,7 @@ pub struct IndexSummary {
     pub items: usize,
     /// A drive being read (the first, if several), and the names read from it so far.
     pub reading: Option<(char, u64)>,
-    /// A list that may have missed changes and will be read again shortly.
+    /// A list that may have missed changes and is brought up to date shortly.
     pub catching_up: bool,
     /// Drives that couldn't be read or watched.
     pub trouble: Vec<char>,

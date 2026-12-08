@@ -17,6 +17,9 @@
 //! - [`lookup`]: finding an item by its path (for changes reported by path).
 //! - [`batch`]: a burst of reported changes, boiled down to one job per path.
 //! - [`live`]: an index plus the changes made since it was read, folded in now and then.
+//! - [`journal`]: what Windows' change journal can tell, also about the time Shile was closed.
+//! - [`catch_up`]: bringing a list up to date from that.
+//! - `saver`: a drive's two saved files, kept fitting each other.
 //! - [`keeper`]: keeping one drive's index current while Shile runs (task 5b).
 //! - [`answer`]: answering a search from the lists (task 5c).
 //!
@@ -27,13 +30,16 @@
 pub mod answer;
 pub mod batch;
 pub mod build;
+pub mod catch_up;
 pub mod changes_file;
 pub mod choice;
+pub mod journal;
 pub mod keeper;
 pub mod live;
 pub mod lookup;
 pub mod names;
 pub mod saved_file;
+mod saver;
 pub mod store;
 
 use std::path::{Path, PathBuf};
@@ -45,6 +51,7 @@ use crate::visibility::Visibility;
 pub use batch::ChangeBatch;
 pub use build::{BuildError, BuildJob, Progress, build};
 pub use choice::IndexChoice;
+pub use journal::{Journal, JournalError, JournalMark, Touched};
 pub use keeper::{KeepJob, Report, Timing};
 pub use live::{Added, LiveIndex};
 pub use names::{NameId, NameTable, NameTableBuilder, TooMany};

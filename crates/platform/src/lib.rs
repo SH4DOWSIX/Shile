@@ -2,6 +2,7 @@
 //! of the app never names the `windows` crate (docs/PLAN.md §5.1).
 //!
 //! - [`background`]: background (low) CPU and disk priority for helper threads.
+//! - [`change_journal`]: what changed on a drive, also while Shile was closed (read only).
 //! - [`clipboard`]: files and text on the Windows clipboard (copy, cut and paste).
 //! - [`connections`]: network drives Windows hasn't connected yet, and its sign-in window for
 //!   shared folders.
@@ -51,6 +52,7 @@
 
 pub mod background;
 mod bitmap;
+pub mod change_journal;
 pub mod clipboard;
 mod cloud;
 pub mod connections;

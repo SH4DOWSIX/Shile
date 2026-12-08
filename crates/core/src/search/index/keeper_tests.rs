@@ -7,28 +7,33 @@ use std::sync::mpsc::{self, Sender};
 use std::thread::JoinHandle;
 use std::time::UNIX_EPOCH;
 
+use super::journal_tests::FakeJournal;
 use super::*;
 use crate::changes::RawChange;
 use crate::fake::FakeFs;
 use crate::fs::FsError;
 use crate::search::index::{ItemId, NameIndex};
 
-const ROOT: &str = r"C:\";
-const VOLUME: u32 = 7;
+pub(super) const ROOT: &str = r"C:\";
+pub(super) const VOLUME: u32 = 7;
 
-fn quick() -> Timing {
+pub(super) fn quick() -> Timing {
     Timing {
         gather: Duration::from_millis(10),
         fold_at: 1_000,
         save_every: Duration::from_secs(3_600),
         reread_delay: Duration::from_millis(20),
         min_between_reads: Duration::ZERO,
+        full_read_every: Duration::from_secs(7 * 24 * 3_600),
+        settle: Duration::from_millis(10),
+        min_between_catch_ups: Duration::ZERO,
+        mark_every: Duration::ZERO,
         rewatch_after: Duration::from_millis(20),
         retry_after: Duration::from_secs(3_600),
     }
 }
 
-fn sample() -> Arc<FakeFs> {
+pub(super) fn sample() -> Arc<FakeFs> {
     let fs = FakeFs::new();
     fs.add_file(r"C:\Docs\report.pdf", 10)
         .add_file(r"C:\top.txt", 1);
@@ -36,7 +41,7 @@ fn sample() -> Arc<FakeFs> {
 }
 
 /// A keeper running on its own thread.
-struct Running {
+pub(super) struct Running {
     events: Sender<WatchEvent>,
     reports: mpsc::Receiver<Report>,
     stop: Arc<AtomicBool>,
@@ -45,11 +50,17 @@ struct Running {
 }
 
 impl Running {
-    fn start(fs: &Arc<FakeFs>, file: Option<PathBuf>, timing: Timing) -> Self {
-        Self::start_job(fs, file, timing, false)
+    pub fn start(fs: &Arc<FakeFs>, file: Option<PathBuf>, timing: Timing) -> Self {
+        Self::start_with(fs, file, timing, false, None)
     }
 
-    fn start_job(fs: &Arc<FakeFs>, file: Option<PathBuf>, timing: Timing, read_now: bool) -> Self {
+    pub fn start_with(
+        fs: &Arc<FakeFs>,
+        file: Option<PathBuf>,
+        timing: Timing,
+        read_now: bool,
+        journal: Option<Arc<FakeJournal>>,
+    ) -> Self {
         let (events, events_in) = mpsc::channel();
         let (reports_out, reports) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -62,6 +73,7 @@ impl Running {
                 file,
                 threads: 2,
                 prepare_thread: &|| {},
+                journal: journal.as_deref().map(|journal| journal as &dyn Journal),
                 timing,
                 read_now,
             };
@@ -89,12 +101,12 @@ impl Running {
         }
     }
 
-    fn send(&self, event: WatchEvent) {
+    pub fn send(&self, event: WatchEvent) {
         self.events.send(event).expect("keeper running");
     }
 
     /// Waits for the first report `pick` accepts.
-    fn wait_for<T>(&self, what: &str, mut pick: impl FnMut(Report) -> Option<T>) -> T {
+    pub fn wait_for<T>(&self, what: &str, mut pick: impl FnMut(Report) -> Option<T>) -> T {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             let left = deadline.saturating_duration_since(Instant::now());
@@ -110,7 +122,7 @@ impl Running {
     }
 
     /// Waits for a list holding `path`.
-    fn ready_with(&self, path: &str) -> Arc<LiveIndex> {
+    pub fn ready_with(&self, path: &str) -> Arc<LiveIndex> {
         self.wait_for(&format!("a list with {path}"), |report| match report {
             Report::Ready(live) if holds(&live, path) => Some(live),
             _ => None,
@@ -123,14 +135,14 @@ impl Running {
         });
     }
 
-    fn current(&self) {
+    pub fn current(&self) {
         self.wait_for("current", |report| {
             matches!(report, Report::Current).then_some(())
         });
     }
 
     /// Every report sent within `wait`.
-    fn reports_within(&self, wait: Duration) -> Vec<Report> {
+    pub fn reports_within(&self, wait: Duration) -> Vec<Report> {
         let deadline = Instant::now() + wait;
         let mut all = Vec::new();
         while let Ok(report) = self
@@ -143,11 +155,11 @@ impl Running {
     }
 
     /// Gives the keeper time to finish what it reported and go back to waiting.
-    fn settle(&self) {
+    pub fn settle(&self) {
         std::thread::sleep(Duration::from_millis(50));
     }
 
-    fn finish(mut self) {
+    pub fn finish(mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             thread.join().expect("keeper ended cleanly");
@@ -156,7 +168,7 @@ impl Running {
 }
 
 /// Whether a search of `live` would see the item at `path`.
-fn holds(live: &LiveIndex, path: &str) -> bool {
+pub(super) fn holds(live: &LiveIndex, path: &str) -> bool {
     let list = live.list();
     (0..list.len() as ItemId).any(|id| !live.is_gone(id) && list.path_of(id) == Path::new(path))
         || live
@@ -164,7 +176,7 @@ fn holds(live: &LiveIndex, path: &str) -> bool {
             .any(|item| item.path_in(live.root()) == Path::new(path))
 }
 
-fn list_holds(list: &NameIndex, path: &str) -> bool {
+pub(super) fn list_holds(list: &NameIndex, path: &str) -> bool {
     (0..list.len() as ItemId).any(|id| list.path_of(id) == Path::new(path))
 }
 
@@ -181,7 +193,7 @@ fn save_list(fs: &FakeFs, file: &Path, when: SystemTime, volume: u32) {
     store::save(&list, file).expect("saved");
 }
 
-fn changes(list: Vec<RawChange>) -> WatchEvent {
+pub(super) fn changes(list: Vec<RawChange>) -> WatchEvent {
     WatchEvent::Changes(list)
 }
 
@@ -238,7 +250,7 @@ fn rebuild_now_reads_the_drive_without_waiting() {
         reread_delay: Duration::from_secs(3_600),
         ..quick()
     };
-    let keeper = Running::start_job(&fs, Some(file), timing, true);
+    let keeper = Running::start_with(&fs, Some(file), timing, true, None);
     // The saved list answers while the drive is read.
     let first = keeper.ready_with(r"C:\top.txt");
     assert!(!holds(&first, r"C:\since.txt"));
@@ -406,9 +418,11 @@ fn the_watch_ending_ends_it() {
 }
 
 /// The list saved at `file` with the changes saved beside it.
-fn saved_with_changes(file: &Path) -> LiveIndex {
+pub(super) fn saved_with_changes(file: &Path) -> LiveIndex {
     let (list, id) = store::load(file).expect("saved list");
-    changes_file::load(&changes_file::file_for(file), &Arc::new(list), id).expect("saved changes")
+    changes_file::load(&changes_file::file_for(file), &Arc::new(list), id)
+        .expect("saved changes")
+        .0
 }
 
 /// Waits until `done` says so.
@@ -567,7 +581,7 @@ fn a_list_that_cant_be_saved_leaves_the_old_pair() {
         store::load(&file).is_ok_and(|(list, id)| {
             let beside = changes_file::file_for(&file);
             changes_file::load(&beside, &Arc::new(list), id)
-                .is_ok_and(|live| holds(&live, r"C:\later.txt"))
+                .is_ok_and(|(live, _)| holds(&live, r"C:\later.txt"))
         })
     });
     keeper.finish();

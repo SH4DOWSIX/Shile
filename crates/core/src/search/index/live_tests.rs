@@ -70,9 +70,9 @@ fn apply_and_check(live: &mut LiveIndex, fs: &FakeFs, changes: Vec<RawChange>) {
     let id = Fingerprint::of(&store::encode(live.list()));
     let dir = tempfile::tempdir().expect("temp dir");
     let file = dir.path().join("C.changes");
-    let bytes = changes_file::encode(live, id).expect("encoded");
+    let bytes = changes_file::encode(live, id, None).expect("encoded");
     changes_file::save(&bytes, &file, Flush::Later).expect("saved");
-    let back = changes_file::load(&file, live.list(), id).expect("loaded");
+    let (back, _) = changes_file::load(&file, live.list(), id).expect("loaded");
     assert_eq!(back.kept(), live.kept(), "saved changes differ");
     let folded = live.fold(UNIX_EPOCH).expect("folded");
     assert_eq!(

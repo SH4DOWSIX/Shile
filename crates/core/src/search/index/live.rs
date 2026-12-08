@@ -324,6 +324,36 @@ impl LiveIndex {
         })
     }
 
+    /// The facts of the item at `below`, if it's kept.
+    pub(super) fn known(&self, below: &str) -> Option<Facts> {
+        let key = below.to_lowercase();
+        self.spot(below, &key).map(|spot| self.facts_at(spot, &key))
+    }
+
+    /// What's kept directly inside the folder at `below` (`""` for the root): names and facts.
+    pub(super) fn contents_of(&self, below: &str) -> Vec<(&str, Facts)> {
+        let (folder, prefix) = match below {
+            "" => (Some(IN_ROOT), String::new()),
+            _ => (
+                self.find_listed(below),
+                format!("{}\\", below.to_lowercase()),
+            ),
+        };
+        let listed = folder
+            .into_iter()
+            .flat_map(|folder| self.children.of(folder))
+            .filter(|id| !self.changes.gone.contains(id))
+            .map(|id| (self.list.name(id), self.facts(id)));
+        let added = self
+            .changes
+            .added
+            .range(prefix.clone()..)
+            .take_while(|(key, _)| key.starts_with(&prefix))
+            .filter(|(key, _)| !key[prefix.len()..].contains('\\'))
+            .map(|(_, item)| (item.name(), item.facts));
+        listed.chain(added).collect()
+    }
+
     /// Where the item at `below` (lowercase `key`) is kept, if anywhere.
     fn spot(&self, below: &str, key: &str) -> Option<Spot> {
         if self.changes.added.contains_key(key) {

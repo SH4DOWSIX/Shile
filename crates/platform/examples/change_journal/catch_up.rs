@@ -2,37 +2,28 @@
 //! in the sandbox, and whatever the PC does in the minutes given), brings the index up to date from
 //! the journal's records alone, and compares it with a fresh read of the drive.
 //!
-//! Records carry no names for an ordinary user, so the rule tried is: every folder named by a
-//! record that still exists is listed again and compared with the index, and every item made or
-//! renamed that still exists is looked at afresh, with everything inside it. (The second half
-//! matters: a folder that took over another's name looks the same in its folder's listing.)
+//! This is the app's own code (`core::search::index::catch_up`, `platform::change_journal`).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::HashMap;
 use std::error::Error;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant, SystemTime};
 
-use shile_core::changes::RawChange;
-use shile_core::fs::Fs as _;
-use shile_core::search::index::{self, BuildJob, ChangeBatch, Facts, ItemId, LiveIndex};
+use shile_core::search::index::catch_up::{self, MOST_RECORDS};
+use shile_core::search::index::{
+    self, BuildJob, Facts, ItemId, Journal as _, JournalMark, LiveIndex,
+};
+use shile_platform::change_journal::ChangeJournal;
 use shile_platform::listing::WindowsFs;
-
-use crate::journal::{Handle, path_of, query, read_all, root_handle};
-
-/// Made, renamed (either name) or given another name: look at the item afresh.
-const MADE_OR_RENAMED: u32 = 0x0000_0100 | 0x0000_1000 | 0x0000_2000 | 0x0001_0000;
-/// The most paths put in one batch (under the batch's own limit).
-const PER_BATCH: usize = 50_000;
 
 /// One drive being followed.
 struct Followed {
     letter: char,
-    root: Handle,
-    journal: u64,
-    /// Everything before this position is in `live`.
-    position: i64,
+    journal: ChangeJournal,
+    /// Everything before this is in `live`.
+    mark: JournalMark,
     live: LiveIndex,
 }
 
@@ -69,11 +60,12 @@ fn follow(base: &Path, minutes: u64, letters: &[char]) -> Result<(), Box<dyn Err
 
 /// Reads drive `letter`; its position is taken first, so nothing is missed.
 fn start(letter: char) -> Result<Followed, Box<dyn Error>> {
-    let root = root_handle(letter)?;
-    let state = query(&root)?;
+    let root = Path::new(&format!("{letter}:\\")).to_owned();
+    let journal = ChangeJournal::of(&root).ok_or("no journal")?;
+    let mark = journal.newest()?;
     let started = Instant::now();
     let job = BuildJob {
-        root: format!("{letter}:\\").into(),
+        root,
         volume: 0,
         threads: 8,
         prepare_thread: &|| {},
@@ -87,134 +79,31 @@ fn start(letter: char) -> Result<Followed, Box<dyn Error>> {
     );
     Ok(Followed {
         letter,
-        root,
-        journal: state.UsnJournalID,
-        position: state.NextUsn,
+        journal,
+        mark,
         live: LiveIndex::new(Arc::new(list)),
     })
 }
 
-/// `path` (as Windows gives it, `\\?\C:\Docs`) below the drive's root.
-fn below(path: &Path, letter: char) -> Option<String> {
-    path.to_str()?
-        .strip_prefix(&format!(r"\\?\{letter}:\"))
-        .map(str::to_owned)
-}
-
-/// Brings `drive` up to date from the journal's records alone.
+/// Brings `drive` up to date from the journal, as the app does.
 fn catch_up(drive: &mut Followed) -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
-    let (next, records) = read_all(&drive.root, drive.journal, drive.position)?;
-    let folder_ids: HashSet<u64> = records.iter().map(|r| r.folder).collect();
-    let item_ids: HashSet<u64> = records
-        .iter()
-        .filter(|r| r.reason & MADE_OR_RENAMED != 0)
-        .map(|r| r.id)
-        .collect();
-    let mut errors: BTreeMap<String, usize> = BTreeMap::new();
-    let mut paths = |ids: &HashSet<u64>| -> Vec<String> {
-        ids.iter()
-            .filter_map(|&id| match path_of(&drive.root, id) {
-                Ok(path) => below(&path, drive.letter),
-                Err(e) => {
-                    *errors.entry(format!("{:08x}", e.code().0)).or_default() += 1;
-                    None
-                }
-            })
-            .collect()
-    };
-    let folders = paths(&folder_ids);
-    let items = paths(&item_ids);
-    let resolved = started.elapsed();
-    let mut changes: Vec<RawChange> = items.iter().cloned().map(RawChange::Added).collect();
-    let known = children(&drive.live, &folders);
-    let mut unlisted = 0;
-    for folder in &folders {
-        let full = drive.live.root().join(folder);
-        let Ok(listed) = WindowsFs.read_dir(&full) else {
-            unlisted += 1;
-            continue;
-        };
-        let at = |name: &str| {
-            if folder.is_empty() {
-                name.to_owned()
-            } else {
-                format!("{folder}\\{name}")
-            }
-        };
-        let names: HashSet<String> = listed.iter().map(|e| e.name.to_lowercase()).collect();
-        // Its own date changed with its contents.
-        changes.push(RawChange::Modified(folder.clone()));
-        changes.extend(listed.iter().map(|e| RawChange::Modified(at(&e.name))));
-        for name in known.get(&folder.to_lowercase()).into_iter().flatten() {
-            if !names.contains(&name.to_lowercase()) {
-                changes.push(RawChange::Removed(at(name)));
-            }
-        }
-    }
-    let looked_at = changes.len();
-    while !changes.is_empty() {
-        let rest = changes.split_off(changes.len().min(PER_BATCH));
-        let mut batch = ChangeBatch::default();
-        batch.add(changes);
-        drive
-            .live
-            .apply(&batch, &WindowsFs, &AtomicBool::new(false));
-        changes = rest;
-    }
-    drive.position = next;
+    let go = AtomicBool::new(false);
+    let (end, touched) = drive.journal.since(drive.mark, MOST_RECORDS, &go)?;
+    let asked = started.elapsed();
+    catch_up::catch_up(&mut drive.live, &touched, &WindowsFs, &go)?;
+    drive.mark = end;
     println!(
-        "caught up: {} records, {} folders ({} there, {unlisted} not listed), {} items made or \
-         renamed ({} there), {looked_at} paths looked at; IDs {:.2} s, all {:.2} s; errors {errors:?}; \
-         {} changes kept",
-        records.len(),
-        folder_ids.len(),
-        folders.len(),
-        item_ids.len(),
-        items.len(),
-        resolved.as_secs_f64(),
+        "caught up: {} records, {} folders looked at, {} made or renamed; journal and paths {:.2} s, \
+         all {:.2} s; {} changes kept",
+        touched.records,
+        touched.folders.len(),
+        touched.made.len(),
+        asked.as_secs_f64(),
         started.elapsed().as_secs_f64(),
         drive.live.changes(),
     );
     Ok(())
-}
-
-/// What the index has in each of `folders`, by lowercase path.
-fn children(live: &LiveIndex, folders: &[String]) -> HashMap<String, Vec<String>> {
-    let mut known: HashMap<String, Vec<String>> = folders
-        .iter()
-        .map(|f| (f.to_lowercase(), Vec::new()))
-        .collect();
-    let list = live.list();
-    let key_of = |path: PathBuf| {
-        path.strip_prefix(live.root())
-            .map(|p| p.to_string_lossy().to_lowercase())
-            .unwrap_or_default()
-    };
-    // The folders asked for, by item number, so only folders' paths are put together.
-    let wanted: HashMap<ItemId, String> = (0..list.len() as ItemId)
-        .filter(|&id| list.facts(id).is_dir())
-        .map(|id| (id, key_of(list.path_of(id))))
-        .filter(|(_, key)| known.contains_key(key))
-        .collect();
-    for id in 0..list.len() as ItemId {
-        let key = match list.parent(id) {
-            Some(parent) => wanted.get(&parent).map(String::as_str),
-            None => Some(""),
-        };
-        if let Some(names) = key.and_then(|key| known.get_mut(key))
-            && !live.is_gone(id)
-        {
-            names.push(list.name(id).to_owned());
-        }
-    }
-    for item in live.added() {
-        let folder = item.below().rsplit_once('\\').map_or("", |(f, _)| f);
-        if let Some(names) = known.get_mut(&folder.to_lowercase()) {
-            names.push(item.name().to_owned());
-        }
-    }
-    known
 }
 
 fn contents(live: &LiveIndex) -> HashMap<String, Facts> {

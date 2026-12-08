@@ -1093,7 +1093,7 @@ found = removed; another error = kept as it was; an unknown folder is rechecked 
 inside links or `NOT_READ`); `fold(current_as_of)` = a fresh compact list (listed items in order,
 then added ones by depth); a snapshot is a clone (the list shared)). `keeper` (`run(KeepJob,
 fs, events, rewatch, stop, report)`: one drive's life on its thread, `Timing` (gather 1 s, save the
-changes every 10 min, fold at 20,000 changes, a loaded list always read again 30 s after start,
+changes every 10 min, fold at 20,000 changes, a loaded list read again 30 s after start if it has to be,
 reads ≥ 10 min apart, re-watch after 1 min, retry a failed read after 10 min); tells the app
 `Report`s: Loading / Reading(Progress) / Ready(Arc<LiveIndex>) / Current / Stale /
 Unwatched / Failed). `platform::watcher::Watcher::watch_tree` (subfolders too, 512 KB buffer;
@@ -1112,6 +1112,20 @@ the whole list only after a read or a fold, then the old changes file goes; a li
 saved leaves the old pair and is tried again after 10 min. Every save is logged (info) with its bytes
 and the drive's total since the start. `app::search_index::Stop` (the flag, and an empty report that
 wakes each keeper at once); Shile quitting stops the helpers and waits for them (GPUI: at most 200 ms).
+
+Catching up from the change journal (Quiet index task 3): `core::search::index::journal` (the `Journal`
+trait: `newest`, `since(from, most, stop)` → `Touched { folders, made, records }`, paths below the root;
+`JournalMark` = number and position; `JournalError` = every reason to read the drive instead).
+`platform::change_journal` (`ChangeJournal::of(root)`, NTFS only; opens the drive per question, never holds
+it; turns folder numbers into paths; only asks and reads). `catch_up` (`catch_up(live, touched, fs, stop)`:
+lists each folder again and compares it with `LiveIndex::contents_of`, folders made or renamed afresh with
+their contents; the differences applied as a `ChangeBatch`; `MOST_RECORDS` = 100,000). `saver` (`Saver`: a
+drive's saved pair, list first, then the changes file). `changes_file` is format 2: `Complete` (the journal
+mark up to which list and changes are complete, and the last full read), so there's a file straight after
+each whole list too. `keeper`: catches up at start and after lost changes, else reads (the log says why);
+the mark moves on only after `Timing::settle` (5 s) with everything reported applied; a second look 5 s after
+each start of the watch; a full read every 7 days. The example `change_journal -- --catch-up <minutes>` runs
+this same code on real drives and compares the result with a fresh read.
 
 Phase 5 sweep (task 8): `core::search::contains` (`Word`: whether a name holds a typed word and
 where, ignoring case and accents; used by `matcher` for everything but the "similar" names, which
@@ -1811,6 +1825,7 @@ cannot change any file, so it is safe to use daily from the start.
 | 2026-12-08 | **Tab styles** (owner, after seeing the mockups: all of them, and more, with the user picking one in Settings; inactive tabs always have a faint see-through fill, not only on hover). Built the same day: §12, "Tab styles task list". They go into 0.1.1, which waits for them. Claude's choices: ten styles, Classic (today's) as the default, the names, the last four styles (E6 to E9). |
 | 2026-12-08 | **A slider for how much inactive tabs' background shows** (owner), under the tab styles in Settings. Claude's choices: 0 to 100 % in steps of 5, for every style alike; 15 % is the faint look the owner had settled on and the default; 100 % is 8 % opaque, the most that keeps names readable. |
 | 2026-12-08 | **Quiet index** (owner: the search list always up to date with the least work for the drives; agreed after a look at how Arke does it, RESEARCH.md §5). Order: save only the changes; test reading Windows' change journal without administrator rights, and catch up from it if that works; then "Keep running in the background" and "Start with Windows", two switches, **both off by default**; an administrator helper only if the journal test fails and the owner still wants it. The icon by the clock shows only while background running is on (replaces "no icon near the clock", 2026-12-07, for that case). Not copied: Arke's rule of reading again only once the list is 24 hours old, as new files could be missing from results without a word. Task list in §12. |
+| 2026-12-08 | **Catching up from the change journal** (Quiet index task 3; Claude's choices, nothing visible). Only folders made or renamed are looked up by number, not files: their folder's listing shows them, compared by exact name, size, date and flags as a full read would see them. Nothing of the list's own format changed: the place in the journal is in the small file beside it, so lists from 0.1.1 are read once more, then followed. The place saved is always on the early side (changes replayed twice do no harm). A weekly full read comes after catching up, not instead of it. |
 
 ## 11. Open questions for the owner
 
@@ -1828,7 +1843,7 @@ None at the moment.
 
 **Tab styles, and a slider for inactive tabs' background: built and pushed 2026-12-08 (owner's word)** (the task list "Tab styles" below; §10, §5, DESIGN.md "Tab styles"). Tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox: all ten styles in dark and light, at 80 % and 150 %, with Mica, crowded, left | right; top / bottom in Browser, Strip and Blocks; a tab dragged along the row (five styles); ✕ on hover (Slanted); the tiles, the slider, both reset arrows, the settings search, the page wide and narrow; the slider at 0, 50 and 100 % (four styles). **Not tried**: files dragged over a tab, a tab dragged out of its window, two windows. Known: in dark, with the slider from about half way, inactive tabs are as light as or lighter than the open one in the styles whose open tab is `surface` (Classic, Browser, Slanted, Blocks). E6 to E9 (Outline, Solid, Slanted, Blocks) are in; the owner was asked whether all four stay and hasn't said.
 
-**Next to build: the quiet index, task 3** (task list "Quiet index" below). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
+**Next to build: the quiet index, task 4** (keep running in the background; task list "Quiet index" below): **first show the owner the wording and the icon's menu.** **Task 3 (catch up from the journal) built 2026-12-08**: nothing visible but the list being current at once after a start; new tests on a pretend journal and the fake disk, all pass, self-review done; checked on all internal drives and in the real app (results in the task list). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
 
 **Also waiting: the owner updates from 0.1.0 to 0.1.1 inside Shile** (Settings ▸ About), the first real update, and says how it went.
 
@@ -2110,7 +2125,7 @@ is quieter hard drives and a list that's current sooner.
      early rather than read that much.
    - Not tried: Windows 10, ReFS (its IDs are longer; treat as "no journal"), a PC where the journal is off.
 
-3. [ ] **Catch up from the journal** (only if task 2 says yes). `platform` reads the journal behind a neutral
+3. [x] **Catch up from the journal** (built 2026-12-08). `platform` reads the journal behind a neutral
    type; `core`'s keeper decides, tested with a fake journal.
    - The journal's number and position are saved with the list. The position is taken **before** a read begins,
      and a saved one never goes past what has been applied. Replaying too much does no harm, since every change
@@ -2123,6 +2138,19 @@ is quieter hard drives and a list that's current sooner.
    - A full read once a week anyway, for changes the journal never saw (another system writing to the drive).
    - Tests: each of those cases, a crash between the saves, a folder renamed twice, a deleted folder's contents.
      Check for real: close Shile, make changes in a sandbox, start it, and find them without a read in the log.
+
+   **Checked (2026-12-08, debug build, optimised core, Windows 11, five internal drives, 3.5 million items):**
+   - In the app with a scratch data folder: closed, a folder renamed with its contents and a file made, started
+     again: both there, the old name gone, no drive read, each drive caught up in 0.01 s or less. Written in that
+     session: 0.2 MB for C:, 112 bytes for another drive, nothing for the rest (a start used to write every whole list, 132 MB).
+   - The example's comparison with a fresh read, awkward renames included: **nothing missing, nothing extra**.
+     27,912 records on C: in 0.44 s, 11,402 on another drive in 0.08 s (task 2's first try: 5,816 in 1.3 s). 9 sizes or
+     dates on C: differed, the known kind (files held open, folders that can't be opened by number).
+   - 18,000 files made in a burst while running were all followed.
+   - **Not tried for real**: Windows losing changes (the burst wasn't enough; tests cover it), a drive ejected or
+     locked while followed, the weekly read, a night with C:'s journal turned over, Windows 10, ReFS, no journal.
+   - Known: a changed item that can't be looked at just then (other than gone or not allowed) keeps its old entry
+     until the weekly read or its next change, as the watch has always done.
 
 4. [ ] **Keep running in the background** (Settings ▸ Start-up, off by default). Show the owner the wording and
    the icon's menu before building.
@@ -3763,3 +3791,4 @@ them at all.
 - 2026-12-08 — **0.1.1 published** (owner's word), to try updating inside Shile. Next: how that went (§12).
 - 2026-12-08 — The quiet index planned with the owner after another look at Arke (RESEARCH.md §5); no code. Next: its task 1 (§12).
 - 2026-12-08 — Quiet index task 1 (save only the changes) built, and task 2 (the journal without administrator rights) tested: good enough, though names are never given. Next: task 3 (§12).
+- 2026-12-08 — Quiet index task 3 (catch up from the change journal) built: no drive is read at start any more unless the journal is in doubt, plus once a week. Next: task 4, beginning with its wording and menu for the owner (§12).
