@@ -20,7 +20,7 @@ fn quick() -> Timing {
     Timing {
         gather: Duration::from_millis(10),
         fold_at: 1_000,
-        fold_every: Duration::from_secs(3_600),
+        save_every: Duration::from_secs(3_600),
         reread_delay: Duration::from_millis(20),
         min_between_reads: Duration::ZERO,
         rewatch_after: Duration::from_millis(20),
@@ -142,6 +142,11 @@ impl Running {
         all
     }
 
+    /// Gives the keeper time to finish what it reported and go back to waiting.
+    fn settle(&self) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
     fn finish(mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
@@ -190,7 +195,7 @@ fn with_no_saved_list_the_drive_is_read_and_saved() {
     keeper.ready_with(r"C:\Docs\report.pdf");
     keeper.current();
     keeper.finish();
-    let saved = store::load(&file).expect("saved list");
+    let (saved, _) = store::load(&file).expect("saved list");
     assert!(list_holds(&saved, r"C:\top.txt"));
 }
 
@@ -335,7 +340,7 @@ fn piled_up_changes_are_folded_in_and_saved() {
         _ => None,
     });
     keeper.finish();
-    let saved = store::load(&file).expect("saved list");
+    let (saved, _) = store::load(&file).expect("saved list");
     assert!(list_holds(&saved, r"C:\a.txt"));
 }
 
@@ -371,9 +376,10 @@ fn stopping_part_way_through_a_change_saves_nothing() {
     keeper.send(changes(vec![RawChange::Added("Big".into())]));
     std::thread::sleep(Duration::from_millis(150));
     keeper.finish();
-    let saved = store::load(&file).expect("saved list");
+    let (saved, _) = store::load(&file).expect("saved list");
     assert!(list_holds(&saved, r"C:\top.txt"));
     assert!(!list_holds(&saved, r"C:\Big"));
+    assert!(!changes_file::file_for(&file).exists());
 }
 
 #[test]
@@ -397,4 +403,172 @@ fn the_watch_ending_ends_it() {
     if let Some(thread) = thread.take() {
         thread.join().expect("keeper ended cleanly");
     }
+}
+
+/// The list saved at `file` with the changes saved beside it.
+fn saved_with_changes(file: &Path) -> LiveIndex {
+    let (list, id) = store::load(file).expect("saved list");
+    changes_file::load(&changes_file::file_for(file), &Arc::new(list), id).expect("saved changes")
+}
+
+/// Waits until `done` says so.
+fn until(what: &str, done: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !done() {
+        assert!(Instant::now() < deadline, "never: {what}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// A drive read and saved, then one file added and reported; gives the saved list's bytes.
+fn with_one_change(fs: &Arc<FakeFs>, file: &Path, timing: Timing) -> (Running, Vec<u8>) {
+    let keeper = Running::start(fs, Some(file.to_owned()), timing);
+    keeper.current();
+    let list = std::fs::read(file).expect("saved list");
+    fs.add_file(r"C:\Docs\new.txt", 3);
+    keeper.send(changes(vec![RawChange::Added(r"Docs\new.txt".into())]));
+    keeper.ready_with(r"C:\Docs\new.txt");
+    (keeper, list)
+}
+
+#[test]
+fn changes_are_saved_now_and_then_without_the_list() {
+    let fs = sample();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("C.index");
+    let timing = Timing {
+        save_every: Duration::from_millis(20),
+        ..quick()
+    };
+    let (keeper, list) = with_one_change(&fs, &file, timing);
+    let saved = changes_file::file_for(&file);
+    until("changes saved", || saved.exists());
+    assert!(holds(&saved_with_changes(&file), r"C:\Docs\new.txt"));
+    assert_eq!(std::fs::read(&file).expect("list"), list, "list untouched");
+    keeper.finish();
+}
+
+#[test]
+fn stopping_saves_the_changes_and_the_next_start_has_them() {
+    let fs = sample();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("C.index");
+    let (keeper, list) = with_one_change(&fs, &file, quick());
+    assert!(!changes_file::file_for(&file).exists(), "not due yet");
+    keeper.settle();
+    keeper.finish();
+    assert_eq!(std::fs::read(&file).expect("list"), list, "list untouched");
+    let timing = Timing {
+        reread_delay: Duration::from_secs(3_600),
+        ..quick()
+    };
+    let keeper = Running::start(&fs, Some(file), timing);
+    let first = keeper.ready_with(r"C:\Docs\new.txt");
+    assert_eq!(first.changes(), 1, "from the changes, not a read");
+    keeper.finish();
+}
+
+/// Closing Shile only waits a moment, so stopping mustn't take until the next look at the flag.
+#[test]
+fn an_empty_report_makes_it_stop_at_once() {
+    let fs = sample();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("C.index");
+    let (keeper, _) = with_one_change(&fs, &file, quick());
+    keeper.settle();
+    let started = Instant::now();
+    keeper.stop.store(true, Ordering::Relaxed);
+    keeper.send(changes(Vec::new()));
+    keeper.finish();
+    let took = started.elapsed();
+    assert!(took < STOP_CHECK_EVERY / 2, "{took:?}");
+    assert!(holds(&saved_with_changes(&file), r"C:\Docs\new.txt"));
+}
+
+#[test]
+fn reading_the_drive_again_removes_the_old_changes() {
+    let fs = sample();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("C.index");
+    let (keeper, _) = with_one_change(&fs, &file, quick());
+    keeper.settle();
+    keeper.finish();
+    assert!(changes_file::file_for(&file).exists());
+    let keeper = Running::start(&fs, Some(file.clone()), quick());
+    keeper.reading();
+    keeper.current();
+    keeper.finish();
+    assert!(!changes_file::file_for(&file).exists());
+    let (saved, _) = store::load(&file).expect("saved list");
+    assert!(list_holds(&saved, r"C:\Docs\new.txt"));
+}
+
+/// As after a crash between saving a new list and removing the old one's changes.
+#[test]
+fn changes_for_an_older_list_or_damaged_ones_are_ignored() {
+    let fs = sample();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("C.index");
+    let (keeper, list) = with_one_change(&fs, &file, quick());
+    keeper.settle();
+    keeper.finish();
+    let beside = changes_file::file_for(&file);
+    let good = std::fs::read(&beside).expect("changes");
+    let timing = Timing {
+        reread_delay: Duration::from_secs(3_600),
+        ..quick()
+    };
+    let first_list = || {
+        let keeper = Running::start(&fs, Some(file.clone()), timing);
+        let first = keeper.ready_with(r"C:\top.txt");
+        keeper.finish();
+        first
+    };
+    let mut damaged = good.clone();
+    damaged[60] ^= 1;
+    std::fs::write(&beside, damaged).expect("damaged");
+    assert_eq!(first_list().changes(), 0);
+    // The same disk's other list, with this one's changes still there.
+    std::fs::write(&beside, &good).expect("put back");
+    save_list(&sample(), &file, UNIX_EPOCH, VOLUME);
+    assert_eq!(first_list().changes(), 0);
+    // And with their own list they're used.
+    std::fs::write(&file, list).expect("put back");
+    assert_eq!(first_list().changes(), 1);
+}
+
+/// The new list can't be saved: the old one and its changes stay, and still fit each other.
+#[test]
+fn a_list_that_cant_be_saved_leaves_the_old_pair() {
+    let fs = sample();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("C.index");
+    let (keeper, _) = with_one_change(&fs, &file, quick());
+    keeper.settle();
+    keeper.finish();
+    // A folder in the way of the temporary file.
+    let blocker = dir.path().join("C.index.tmp");
+    std::fs::create_dir(&blocker).expect("in the way");
+    let timing = Timing {
+        save_every: Duration::from_millis(50),
+        ..quick()
+    };
+    let keeper = Running::start(&fs, Some(file.clone()), timing);
+    keeper.current();
+    fs.add_file(r"C:\later.txt", 1);
+    keeper.send(changes(vec![RawChange::Added("later.txt".into())]));
+    keeper.ready_with(r"C:\later.txt");
+    std::thread::sleep(Duration::from_millis(150));
+    let pair = saved_with_changes(&file);
+    assert!(holds(&pair, r"C:\Docs\new.txt") && !holds(&pair, r"C:\later.txt"));
+    // Once it can be, the list is saved, then its changes.
+    std::fs::remove_dir(&blocker).expect("out of the way");
+    until("the list, then its changes", || {
+        store::load(&file).is_ok_and(|(list, id)| {
+            let beside = changes_file::file_for(&file);
+            changes_file::load(&beside, &Arc::new(list), id)
+                .is_ok_and(|live| holds(&live, r"C:\later.txt"))
+        })
+    });
+    keeper.finish();
 }

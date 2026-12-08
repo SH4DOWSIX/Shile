@@ -9,7 +9,8 @@ use crate::changes::RawChange;
 use crate::fake::FakeFs;
 use crate::file_ops::{Action, Mark, Writer as _, quiet};
 use crate::fs::FsError;
-use crate::search::index::{BuildJob, build, store};
+use crate::search::index::saved_file::{Fingerprint, Flush};
+use crate::search::index::{BuildJob, build, changes_file, store};
 
 const ROOT: &str = r"C:\";
 
@@ -65,6 +66,14 @@ fn apply_and_check(live: &mut LiveIndex, fs: &FakeFs, changes: Vec<RawChange>) {
         fresh,
         "live index differs from the disk"
     );
+    // Saved beside the list and loaded back, the changes are the same.
+    let id = Fingerprint::of(&store::encode(live.list()));
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("C.changes");
+    let bytes = changes_file::encode(live, id).expect("encoded");
+    changes_file::save(&bytes, &file, Flush::Later).expect("saved");
+    let back = changes_file::load(&file, live.list(), id).expect("loaded");
+    assert_eq!(back.kept(), live.kept(), "saved changes differ");
     let folded = live.fold(UNIX_EPOCH).expect("folded");
     assert_eq!(
         contents(&folded),

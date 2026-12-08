@@ -40,6 +40,14 @@ pub struct Added {
 }
 
 impl Added {
+    /// The item at `path` below the drive's root.
+    pub(super) fn new(path: &str, facts: Facts) -> Self {
+        Self {
+            path: path.into(),
+            facts,
+        }
+    }
+
     /// Its path below the drive's root (`Docs\new.txt`).
     pub fn below(&self) -> &str {
         &self.path
@@ -67,14 +75,14 @@ impl Added {
 }
 
 /// What changed since the list was read.
-#[derive(Clone, Debug, Default)]
-struct Changes {
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Changes {
     /// The list's items that are gone (with everything inside them).
-    gone: HashSet<ItemId>,
+    pub gone: HashSet<ItemId>,
     /// The list's items with new facts.
-    updated: HashMap<ItemId, Facts>,
+    pub updated: HashMap<ItemId, Facts>,
     /// Items added since, by lowercase path below the root.
-    added: BTreeMap<String, Added>,
+    pub added: BTreeMap<String, Added>,
 }
 
 /// Where the item at a path is kept.
@@ -113,6 +121,44 @@ impl LiveIndex {
             children,
             changes: Changes::default(),
         }
+    }
+
+    /// `list` with the changes saved beside it. Their item numbers are already checked
+    /// ([`super::changes_file`]); an added item whose folder isn't kept is left out, as when
+    /// folding. As slow as [`Self::new`].
+    pub(super) fn with_changes(list: Arc<NameIndex>, saved: Changes) -> Self {
+        let mut live = Self::new(list);
+        live.changes.gone = saved.gone;
+        live.changes.updated = saved.updated;
+        // Folders before their contents, so a folder left out takes what's inside with it.
+        let mut added: Vec<(String, Added)> = saved.added.into_iter().collect();
+        added.sort_by_key(|(key, _)| key.matches('\\').count());
+        // Whether each folder looked for so far is kept (many items share one).
+        let mut folders: HashMap<String, bool> = HashMap::new();
+        for (key, item) in added {
+            let kept = match (item.path.rsplit_once('\\'), key.rsplit_once('\\')) {
+                (Some((folder, _)), Some((folder_key, _))) => match folders.get(folder_key) {
+                    Some(&kept) => kept,
+                    None => {
+                        let kept = live
+                            .spot(folder, folder_key)
+                            .is_some_and(|spot| live.facts_at(spot, folder_key).is_dir());
+                        folders.insert(folder_key.to_owned(), kept);
+                        kept
+                    }
+                },
+                _ => true,
+            };
+            if kept {
+                live.changes.added.insert(key, item);
+            }
+        }
+        live
+    }
+
+    /// The changes kept beside the list (for saving).
+    pub(super) fn kept(&self) -> &Changes {
+        &self.changes
     }
 
     /// The list as read (or last folded).
@@ -441,13 +487,9 @@ impl LiveIndex {
 
     /// Keeps an added item.
     fn insert(&mut self, below: String, facts: Facts) {
-        self.changes.added.insert(
-            below.to_lowercase(),
-            Added {
-                path: below.into(),
-                facts,
-            },
-        );
+        self.changes
+            .added
+            .insert(below.to_lowercase(), Added::new(&below, facts));
     }
 }
 

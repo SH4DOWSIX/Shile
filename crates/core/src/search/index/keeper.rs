@@ -7,12 +7,14 @@
 //! 1. **Load** the saved list, so searches answer at once. If there's none (or it's damaged, or
 //!    another disk's), **read** the drive. A saved list answers, but the drive is always read
 //!    again shortly after start ([`Timing::reread_delay`]), however young the list is: changes
-//!    made since it was saved (Shile closed, or not folded in yet) can't be known any other way
-//!    without administrator rights.
+//!    while Shile was closed can't be known any other way without administrator rights.
 //! 2. **Follow changes**: reports are gathered for a moment ([`Timing::gather`]) and applied to
 //!    the [`LiveIndex`], and each result is handed to the app ([`Report::Ready`]) to search.
-//! 3. **Fold** the changes into a fresh compact list once many have piled up, or now and then,
-//!    and save it (`%APPDATA%\Shile\index`, S10).
+//! 3. **Save only the changes** ([`changes_file`]) every [`Timing::save_every`] while there are new
+//!    ones, and when stopped. The whole list (tens of MB) is written only after a read, or once
+//!    many changes have piled up and are **folded** into a fresh compact list
+//!    ([`Timing::fold_at`]). The new list goes first, then the old changes: a crash in between
+//!    leaves changes that no longer fit, which are ignored.
 //! 4. **Read the drive again** when a change was lost (Windows says so when too much changes at
 //!    once), the watch stopped and was started again, or a batch grew too big. The old list
 //!    keeps answering meanwhile; reports that arrive while reading are applied on top afterwards
@@ -20,7 +22,8 @@
 //!    are spaced out ([`Timing::min_between_reads`]) so a drive that keeps losing changes isn't
 //!    read over and over.
 //!
-//! Only the drive's listings are read; the only file written is the saved list.
+//! Only the drive's listings are read; the only files written are the saved list and its changes
+//! (`%APPDATA%\Shile\index`, S10).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -31,11 +34,13 @@ use std::time::{Duration, Instant, SystemTime};
 use super::batch::ChangeBatch;
 use super::build::{BuildError, BuildJob, Progress, build};
 use super::live::LiveIndex;
-use super::{NameIndex, store};
+use super::saved_file::{Fingerprint, Flush, LoadError};
+use super::{NameIndex, changes_file, store};
 use crate::changes::WatchEvent;
 use crate::fs::Fs;
 
-/// How often the loop looks at the stop flag while nothing happens.
+/// How often the loop looks at the stop flag while nothing happens. (A report with no changes in
+/// it makes it look at once.)
 const STOP_CHECK_EVERY: Duration = Duration::from_millis(500);
 
 /// When things happen.
@@ -43,10 +48,10 @@ const STOP_CHECK_EVERY: Duration = Duration::from_millis(500);
 pub struct Timing {
     /// How long reports are gathered before they're applied.
     pub gather: Duration,
-    /// Fold the changes in once this many are kept beside the list…
+    /// Fold the changes in, and save the whole list, once this many are kept beside it.
     pub fold_at: usize,
-    /// … or once the oldest has waited this long.
-    pub fold_every: Duration,
+    /// Save the changes once the oldest unsaved one has waited this long.
+    pub save_every: Duration,
     /// How long after a saved list is loaded the drive is read again (so start-up isn't slowed).
     pub reread_delay: Duration,
     /// The least time between the starts of two reads of the drive.
@@ -62,7 +67,7 @@ impl Default for Timing {
         Self {
             gather: Duration::from_secs(1),
             fold_at: 20_000,
-            fold_every: Duration::from_secs(30 * 60),
+            save_every: Duration::from_secs(10 * 60),
             reread_delay: Duration::from_secs(30),
             min_between_reads: Duration::from_secs(10 * 60),
             rewatch_after: Duration::from_secs(60),
@@ -77,7 +82,7 @@ pub struct KeepJob<'a> {
     pub root: PathBuf,
     /// The drive's serial number (0 when unknown): a saved list with another isn't used.
     pub volume: u32,
-    /// Where the list is saved (`None`: never saved, read at every start).
+    /// Where the list is saved, its changes beside it (`None`: never saved, read at every start).
     pub file: Option<PathBuf>,
     /// How many folders are read at once.
     pub threads: usize,
@@ -110,7 +115,8 @@ pub enum Report {
 }
 
 /// Keeps drive `job.root`'s list current until `stop` is set (or the watch's reports end),
-/// telling the app through `report`. `events` are the drive watch's reports; `rewatch` starts
+/// telling the app through `report`. `events` are the drive watch's reports (one with no changes
+/// in it just has `stop` looked at straight away, for closing quickly); `rewatch` starts
 /// watching the drive again (its reports arriving on `events`) after watching stopped.
 pub fn run(
     job: &KeepJob<'_>,
@@ -132,7 +138,10 @@ pub fn run(
         read_at: None,
         last_read: None,
         rewatch_at: None,
-        last_fold: Instant::now(),
+        list_on_disk: None,
+        changes_on_disk: None,
+        save_at: None,
+        written: 0,
     }
     .run(events, rewatch);
 }
@@ -158,8 +167,15 @@ struct Keeper<'a> {
     last_read: Option<Instant>,
     /// When to watch the drive again (watching stopped).
     rewatch_at: Option<Instant>,
-    /// When changes were last folded in (or the list read).
-    last_fold: Instant,
+    /// The saved list's fingerprint, if the list in `live` is the one saved (changes only fit
+    /// that one).
+    list_on_disk: Option<Fingerprint>,
+    /// The fingerprint of the changes saved beside it since the start, if any.
+    changes_on_disk: Option<Fingerprint>,
+    /// When the changes are saved next (`None`: nothing new to save).
+    save_at: Option<Instant>,
+    /// How many bytes this drive's list and changes have had written since the start.
+    written: u64,
 }
 
 impl Keeper<'_> {
@@ -172,6 +188,7 @@ impl Keeper<'_> {
         self.load();
         loop {
             if self.stopped() {
+                self.save_last_changes();
                 return;
             }
             let now = Instant::now();
@@ -195,7 +212,10 @@ impl Keeper<'_> {
                 Ok(event) => self.on_event(event),
                 Err(RecvTimeoutError::Timeout) => {}
                 // Nobody can watch any more: the app is closing.
-                Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Disconnected) => {
+                    self.save_last_changes();
+                    return;
+                }
             }
             if self.batch.overflowed() {
                 self.lost();
@@ -208,6 +228,9 @@ impl Keeper<'_> {
                 }
             }
             self.fold_if_due();
+            if self.save_at.is_some_and(|at| Instant::now() >= at) {
+                self.save_changes(Flush::Wait);
+            }
         }
     }
 
@@ -218,33 +241,57 @@ impl Keeper<'_> {
             .file
             .as_deref()
             .and_then(|file| match store::load(file) {
-                Ok(saved) if saved.volume() == self.job.volume && saved.root() == self.job.root => {
-                    Some(saved)
+                Ok((list, id))
+                    if list.volume() == self.job.volume && list.root() == self.job.root =>
+                {
+                    Some((list, id))
                 }
                 Ok(_) => {
                     log::info!("index {}: saved list is another disk's", self.root());
                     None
                 }
-                Err(store::LoadError::Missing) => None,
+                Err(LoadError::Missing) => None,
                 Err(e) => {
                     log::warn!("index {}: {e}", self.root());
                     None
                 }
             });
-        let Some(saved) = saved else {
+        let Some((list, id)) = saved else {
             self.read_at = Some(Instant::now());
             return;
         };
+        let items = list.len();
+        let live = self.with_saved_changes(Arc::new(list), id);
+        let kept = live.changes();
+        self.list_on_disk = Some(id);
+        self.set_live(live);
         if self.job.read_now {
             log::info!("index {}: read again on request", self.root());
-            self.set_list(saved);
             self.read_at = Some(Instant::now());
             return;
         }
-        log::info!("index {}: {} items loaded", self.root(), saved.len());
-        self.set_list(saved);
+        log::info!(
+            "index {}: {items} items and {kept} changes loaded",
+            self.root()
+        );
         self.read_at = Some(Instant::now() + self.job.timing.reread_delay);
         (self.report)(Report::Stale);
+    }
+
+    /// The saved `list` (fingerprint `id`) with the changes saved beside it, if they're usable.
+    fn with_saved_changes(&self, list: Arc<NameIndex>, id: Fingerprint) -> LiveIndex {
+        let loaded = match &self.job.file {
+            Some(file) => changes_file::load(&changes_file::file_for(file), &list, id),
+            None => Err(LoadError::Missing),
+        };
+        match loaded {
+            Ok(live) => return live,
+            Err(LoadError::Missing) => {}
+            // Shile ended between saving a new list and removing the old one's changes.
+            Err(e @ LoadError::OtherList) => log::info!("index {}: {e}", self.root()),
+            Err(e) => log::warn!("index {}: changes not used: {e}", self.root()),
+        }
+        LiveIndex::new(list)
     }
 
     /// Reads the drive afresh, then saves the list and answers from it.
@@ -280,8 +327,8 @@ impl Keeper<'_> {
                     started.elapsed().as_secs_f64(),
                     list.memory_bytes() as f64 / 1e6
                 );
-                self.save(&list);
-                self.set_list(list);
+                self.save_list(&list);
+                self.set_live(LiveIndex::new(Arc::new(list)));
                 // Followed throughout, unless watching stopped meanwhile.
                 self.trusted = self.rewatch_at.is_none();
                 if self.trusted {
@@ -299,6 +346,8 @@ impl Keeper<'_> {
 
     fn on_event(&mut self, event: WatchEvent) {
         match event {
+            // Only to have the stop flag looked at.
+            WatchEvent::Changes(changes) if changes.is_empty() => {}
             WatchEvent::Changes(changes) => {
                 self.batch.add(changes);
                 if self.batch_due.is_none() {
@@ -354,20 +403,20 @@ impl Keeper<'_> {
                 live.changes()
             );
             (self.report)(Report::Ready(Arc::new(live.clone())));
+            if self.job.file.is_some() && self.save_at.is_none() {
+                self.save_at = Some(Instant::now() + self.job.timing.save_every);
+            }
         }
         self.batch.clear();
     }
 
-    /// Folds the changes into a fresh list, if enough have piled up or waited long enough.
+    /// Folds the changes into a fresh list and saves it, if enough have piled up.
     fn fold_if_due(&mut self) {
-        let timing = self.job.timing;
         let Some(live) = &self.live else {
             return;
         };
         let kept = live.changes();
-        let due =
-            kept >= timing.fold_at || (kept > 0 && self.last_fold.elapsed() >= timing.fold_every);
-        if !due {
+        if kept < self.job.timing.fold_at {
             return;
         }
         let as_of = if self.trusted {
@@ -382,31 +431,99 @@ impl Keeper<'_> {
                     self.root(),
                     list.len()
                 );
-                self.save(&list);
-                self.set_list(list);
+                self.save_list(&list);
+                self.set_live(LiveIndex::new(Arc::new(list)));
             }
             Err(e) => {
                 log::warn!("index {}: {e}", self.root());
-                self.last_fold = Instant::now();
                 self.lost();
             }
         }
     }
 
-    /// Answers from `list` (with no changes beside it) from now on.
-    fn set_list(&mut self, list: NameIndex) {
-        let live = LiveIndex::new(Arc::new(list));
+    /// Answers from `live` from now on.
+    fn set_live(&mut self, live: LiveIndex) {
         (self.report)(Report::Ready(Arc::new(live.clone())));
         self.live = Some(live);
-        self.last_fold = Instant::now();
     }
 
-    fn save(&self, list: &NameIndex) {
-        if let Some(file) = &self.job.file
-            && let Err(e) = store::save(list, file)
-        {
-            log::warn!("index {}: not saved: {e}", self.root());
+    /// Saves `list`, about to be the one in `live` (or already so), then removes the changes
+    /// saved beside the old one. If it can't be saved, the old list and its changes stay as they
+    /// are, still fitting each other, and it's tried again later.
+    fn save_list(&mut self, list: &NameIndex) {
+        let Some(file) = &self.job.file else {
+            return;
+        };
+        self.save_at = None;
+        self.list_on_disk = None;
+        self.changes_on_disk = None;
+        match store::save(list, file) {
+            Ok(saved) => {
+                self.list_on_disk = Some(saved.fingerprint);
+                self.count_written("the whole list", saved.bytes);
+            }
+            Err(e) => {
+                log::warn!("index {}: not saved: {e}", self.root());
+                self.save_at = Some(Instant::now() + self.job.timing.save_every);
+                return;
+            }
         }
+        if let Err(e) = changes_file::remove(&changes_file::file_for(file)) {
+            // They no longer fit the list, so they're ignored if they stay.
+            log::warn!("index {}: old changes not removed: {e}", self.root());
+        }
+    }
+
+    /// Saves the changes kept beside the list, unless the same ones are saved already.
+    fn save_changes(&mut self, flush: Flush) {
+        self.save_at = None;
+        let (Some(file), Some(live)) = (&self.job.file, &self.live) else {
+            return;
+        };
+        let kept = live.changes();
+        let Some(list_id) = self.list_on_disk else {
+            // The list itself couldn't be saved: try that again, its changes next time.
+            let list = live.list().clone();
+            self.save_list(&list);
+            if kept > 0 {
+                self.save_at = Some(Instant::now() + self.job.timing.save_every);
+            }
+            return;
+        };
+        let saved = changes_file::encode(live, list_id).and_then(|bytes| {
+            if self.changes_on_disk == Some(Fingerprint::of(&bytes)) {
+                return Ok(None);
+            }
+            changes_file::save(&bytes, &changes_file::file_for(file), flush).map(Some)
+        });
+        match saved {
+            Ok(None) => {}
+            Ok(Some(saved)) => {
+                self.changes_on_disk = Some(saved.fingerprint);
+                self.count_written(&format!("{kept} changes"), saved.bytes);
+            }
+            Err(e) => {
+                log::warn!("index {}: changes not saved: {e}", self.root());
+                self.save_at = Some(Instant::now() + self.job.timing.save_every);
+            }
+        }
+    }
+
+    /// Saves what's new when stopped. Shile may be closing, so only the small changes file is
+    /// written, without waiting for the disk (a damaged one is noticed, and costs little).
+    fn save_last_changes(&mut self) {
+        if self.save_at.is_some() && self.list_on_disk.is_some() {
+            self.save_changes(Flush::Later);
+        }
+    }
+
+    fn count_written(&mut self, what: &str, bytes: u64) {
+        self.written += bytes;
+        log::info!(
+            "index {}: {what} saved ({bytes} bytes; {} since the start)",
+            self.root(),
+            self.written
+        );
     }
 
     fn root(&self) -> std::path::Display<'_> {

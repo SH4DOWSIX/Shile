@@ -7,27 +7,31 @@
 //! waits and the PC never feels slow. Each thread first starts watching the whole drive (one
 //! watcher thread serves them all), then runs the drive's keeper
 //! ([`shile_core::search::index::keeper`]): load the saved list
-//! (`%APPDATA%\Shile\index\C.index`, S10) or read the drive, follow its changes, fold them in and
-//! save now and then, and read the drive again shortly after start and whenever changes were lost.
+//! (`%APPDATA%\Shile\index\C.index`, S10) or read the drive, follow its changes, save just those now
+//! and then (`C.changes`), and read the drive again shortly after start and whenever changes were
+//! lost.
 //! Every new state reaches [`SearchIndex`], whose lists searches use.
 //!
 //! Turning the index off, or changing the drive ticks, stops every helper and (if it's still on)
 //! starts them again for the drives now covered; "Rebuild now" does the same, reading each drive
 //! afresh while its saved list keeps answering. A new set of helpers waits for the old ones to
-//! end first, so two never write the same saved list.
+//! end first, so two never write the same saved list. When Shile closes, each helper saves its last
+//! changes; GPUI waits for that, but never longer than a moment (200 ms).
 //!
 //! Only internal drives are covered: never USB disks, cards, discs or network drives (S7).
-//! Nothing here changes any file but the saved lists.
+//! Nothing here changes any file but the saved lists and their changes.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui::{App, AppContext as _, Context, Entity, Global, Subscription};
+use parking_lot::Mutex;
 use shile_core::changes::WatchEvent;
 use shile_core::data_folder::app_data_dir;
 use shile_core::search::index::{
@@ -42,6 +46,24 @@ use crate::strings::search::settings::{self as text, DriveLine};
 
 /// The most folders a drive has read at once while building.
 const MAX_READING_THREADS: usize = 8;
+
+/// Stops a set of helpers, at once rather than at their next look.
+#[derive(Clone, Default)]
+struct Stop {
+    asked: Arc<AtomicBool>,
+    /// Each running keeper's way in, to wake it.
+    keepers: Arc<Mutex<Vec<Sender<WatchEvent>>>>,
+}
+
+impl Stop {
+    fn ask(&self) {
+        self.asked.store(true, Ordering::Relaxed);
+        for keeper in self.keepers.lock().drain(..) {
+            // It may have ended already.
+            if keeper.send(WatchEvent::Changes(Vec::new())).is_err() {}
+        }
+    }
+}
 
 /// What's happening with one drive's list.
 #[derive(Clone, Debug, Default)]
@@ -113,8 +135,8 @@ pub struct SearchIndex {
     internal: Option<Vec<char>>,
     /// The choice the helpers running now follow.
     choice: IndexChoice,
-    /// Set to stop the helpers running now.
-    stop: Arc<AtomicBool>,
+    /// Stops the helpers running now.
+    stop: Stop,
     /// The number of the helpers running now: reports from older ones are dropped.
     generation: u64,
     /// The thread that started the helpers running now; it ends once they all have.
@@ -140,7 +162,7 @@ impl SearchIndex {
                 drives: BTreeMap::new(),
                 internal: None,
                 choice: IndexChoice::default(),
-                stop: Arc::new(AtomicBool::new(false)),
+                stop: Stop::default(),
                 generation: 0,
                 running: None,
                 _on_settings: on_settings,
@@ -153,6 +175,26 @@ impl SearchIndex {
                 index.restart(false, cx);
             }
         });
+        // The last changes are saved as the helpers stop. GPUI waits for this, up to 200 ms.
+        cx.on_app_quit(move |cx| {
+            let running = entity.update(cx, |index, _| {
+                index.stop.ask();
+                index.running.take()
+            });
+            let background = cx.background_executor().clone();
+            async move {
+                if let Some(running) = running {
+                    background
+                        .spawn(async move {
+                            if running.join().is_err() {
+                                log::error!("the search index helpers panicked");
+                            }
+                        })
+                        .await;
+                }
+            }
+        })
+        .detach();
     }
 
     /// The app-wide index.
@@ -266,8 +308,8 @@ impl SearchIndex {
     /// Stops the helpers running now and, if the index is on, starts new ones for the drives
     /// chosen now (`read_now`: each reads its drive afresh, "Rebuild now").
     fn restart(&mut self, read_now: bool, cx: &mut Context<Self>) {
-        self.stop.store(true, Ordering::Relaxed);
-        self.stop = Arc::new(AtomicBool::new(false));
+        self.stop.ask();
+        self.stop = Stop::default();
         self.generation += 1;
         self.drives.clear();
         self.choice = settings::current(cx).search_index.clone();
@@ -329,7 +371,7 @@ fn drive_letter(path: &Path) -> Option<char> {
 fn run_drives(
     choice: &IndexChoice,
     read_now: bool,
-    stop: &Arc<AtomicBool>,
+    stop: &Stop,
     send: &mpsc::UnboundedSender<(char, Report)>,
 ) {
     let folder = app_data_dir().map(|dir| dir.join("index"));
@@ -377,11 +419,12 @@ fn keep_drive(
     file: Option<PathBuf>,
     read_now: bool,
     watcher: Option<&Watcher>,
-    stop: &AtomicBool,
+    stop: &Stop,
     report: &dyn Fn(Report),
 ) {
     let root = PathBuf::from(format!("{letter}:\\"));
     let (events_in, events) = std::sync::mpsc::channel::<WatchEvent>();
+    stop.keepers.lock().push(events_in.clone());
     let watch = || {
         let events_in = events_in.clone();
         watcher.map(|watcher| {
@@ -409,5 +452,5 @@ fn keep_drive(
         timing: Timing::default(),
         read_now,
     };
-    keeper::run(&job, &WindowsFs, &events, &mut rewatch, stop, report);
+    keeper::run(&job, &WindowsFs, &events, &mut rewatch, &stop.asked, report);
 }

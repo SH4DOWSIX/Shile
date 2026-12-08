@@ -57,11 +57,16 @@ fn saving_and_loading_a_file() {
     assert!(path.ends_with(r"index\D.index"));
     assert!(matches!(load(&path), Err(LoadError::Missing)));
     let index = sample_index();
-    save(&index, &path).expect("saved");
-    assert_eq!(load(&path).expect("loaded"), index);
+    let saved = save(&index, &path).expect("saved");
+    let (back, fingerprint) = load(&path).expect("loaded");
+    assert_eq!(back, index);
+    assert_eq!(fingerprint, saved.fingerprint);
+    assert_eq!(saved.bytes, encode(&index).len() as u64);
     // Saving again replaces it, leaving no temporary file behind.
     save(&NameIndex::default(), &path).expect("saved again");
-    assert!(load(&path).expect("loaded").is_empty());
+    let (back, other) = load(&path).expect("loaded");
+    assert!(back.is_empty());
+    assert_ne!(other, fingerprint);
     let left: Vec<_> = std::fs::read_dir(path.parent().expect("folder"))
         .expect("listed")
         .filter_map(Result::ok)

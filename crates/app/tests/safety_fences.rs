@@ -190,9 +190,10 @@ fn files_are_written_only_by_the_engine_and_shiles_own_files() {
             // Shile's own files in %APPDATA%\Shile.
             "core/src/json_store.rs",
             "core/src/log_file.rs",
-            // The whole-PC name index's saved lists (`%APPDATA%\Shile\index`; a temporary file
-            // swapped in place, never anyone else's file).
-            "core/src/search/index/store.rs",
+            // The whole-PC name index's saved lists and the changes beside them
+            // (`%APPDATA%\Shile\index`; a temporary file swapped in place, never anyone else's
+            // file).
+            "core/src/search/index/saved_file.rs",
             // A newer Shile's installer (Phase 7 task 7), in Shile's own folder: made new, and only
             // that one file taken away.
             "platform/src/update_file.rs",

@@ -66,7 +66,7 @@ fn main() {
         let loading = Instant::now();
         let loaded = store::load(&file);
         let loaded_in = loading.elapsed();
-        let same = loaded.as_ref().is_ok_and(|l| *l == built);
+        let same = loaded.as_ref().is_ok_and(|(l, _)| *l == built);
         total_memory += built.memory_bytes();
         let items = built.len();
         let looking_up = Instant::now();

@@ -153,6 +153,8 @@ begin
   DeleteMatching(Folder, 'shile.old.log');
   DeleteMatching(Folder + '\index', '*.index');
   DeleteMatching(Folder + '\index', '*.index.tmp');
+  DeleteMatching(Folder + '\index', '*.changes');
+  DeleteMatching(Folder + '\index', '*.changes.tmp');
   RemoveDir(Folder + '\index');
   // A newer Shile's installer.
   DeleteMatching(Folder + '\update', 'Shile Setup.exe');

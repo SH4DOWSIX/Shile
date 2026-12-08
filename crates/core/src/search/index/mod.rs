@@ -11,6 +11,8 @@
 //! - [`names`]: the distinct names.
 //! - [`build`]: reading a drive into an index, on several threads.
 //! - [`store`]: saving an index to a file and loading it back, checked.
+//! - [`changes_file`]: saving only the changes made since, beside it.
+//! - [`saved_file`]: what both files share (safe writing, fingerprints, checked reading).
 //! - [`choice`]: the user's switch and drive ticks.
 //! - [`lookup`]: finding an item by its path (for changes reported by path).
 //! - [`batch`]: a burst of reported changes, boiled down to one job per path.
@@ -25,11 +27,13 @@
 pub mod answer;
 pub mod batch;
 pub mod build;
+pub mod changes_file;
 pub mod choice;
 pub mod keeper;
 pub mod live;
 pub mod lookup;
 pub mod names;
+pub mod saved_file;
 pub mod store;
 
 use std::path::{Path, PathBuf};
