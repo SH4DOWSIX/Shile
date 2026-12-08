@@ -49,6 +49,7 @@ pub mod replace_explorer;
 pub mod search;
 mod settings_page;
 pub mod shortcuts;
+pub mod start_with_windows;
 pub mod tags;
 pub mod tray;
 pub mod updates;

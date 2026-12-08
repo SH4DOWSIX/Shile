@@ -7,15 +7,14 @@
 //!
 //! What's changed in Windows, and putting it back, is [`shile_core::replace_explorer`]'s.
 
-use gpui::{App, AppContext as _, Global, SharedString};
-use gpui_component::{WindowExt as _, notification::Notification};
+use gpui::{App, AppContext as _, Global};
 use shile_core::data_folder::app_data_dir;
 use shile_core::replace_explorer::{settle, turn_off, turn_off_for, turn_on};
 use shile_core::settings::store::SettingsStore;
 use shile_platform::registry::{self, CurrentUser};
 
 use crate::strings::replace_explorer as text;
-use crate::{settings, windows};
+use crate::{background, settings, windows};
 
 /// There while Windows is being looked at or changed.
 struct Busy;
@@ -27,8 +26,16 @@ pub fn is_on(cx: &App) -> bool {
     settings::current(cx).replace_explorer
 }
 
-/// At start-up, once the windows are open: makes Windows and the setting agree.
+/// At start-up, once a window is open to say what's found: makes Windows and the setting agree.
 pub fn begin(cx: &mut App) {
+    cx.spawn(async |cx| {
+        background::until_window(cx).await;
+        cx.update(check);
+    })
+    .detach();
+}
+
+fn check(cx: &mut App) {
     let wanted = is_on(cx);
     run(
         cx,
@@ -39,7 +46,7 @@ pub fn begin(cx: &mut App) {
         move |result, cx| match result {
             Ok(on) if on != wanted => {
                 settings::update(cx, |s| s.replace_explorer = on);
-                tell(text::LOST_TITLE, text::LOST.into(), cx);
+                windows::warn(text::LOST_TITLE, text::LOST.into(), cx);
             }
             Ok(_) => {}
             Err(why) => log::warn!("couldn't check what opens folders: {why}"),
@@ -65,7 +72,7 @@ pub fn set(on: bool, cx: &mut App) {
             Ok(()) => settings::update(cx, |s| s.replace_explorer = on),
             Err(why) => {
                 log::error!("couldn't change what opens folders: {why}");
-                tell(text::COULDNT_TITLE, text::couldnt(on, &why).into(), cx);
+                windows::warn(text::COULDNT_TITLE, text::couldnt(on, &why).into(), cx);
             }
         },
     );
@@ -116,20 +123,4 @@ fn run<T: Send + 'static>(
         });
     })
     .detach();
-}
-
-/// Shows a notice in the window used last.
-fn tell(title: &'static str, message: SharedString, cx: &mut App) {
-    let Some(front) = windows::front(cx) else {
-        return;
-    };
-    let told = front.handle.update(cx, |_, window, cx| {
-        window.push_notification(
-            Notification::warning(message).title(title).autohide(false),
-            cx,
-        );
-    });
-    if told.is_err() {
-        log::debug!("the window closed before its notice about opening folders");
-    }
 }

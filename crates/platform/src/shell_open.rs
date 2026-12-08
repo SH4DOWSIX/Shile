@@ -88,6 +88,21 @@ pub fn shortcut_target(path: &Path) -> Option<PathBuf> {
 /// recorded them: nothing at the target is read, so a target on a sleeping server costs nothing.
 /// `None` as for [`shortcut_target`]. Call off the UI thread (it reads the shortcut file).
 pub fn shortcut_details(path: &Path) -> Option<(PathBuf, bool)> {
+    stored_target(&load_shortcut(path)?)
+}
+
+/// What the shortcut at `path` starts, and with which arguments. Otherwise as [`shortcut_details`].
+pub(crate) fn shortcut_command(path: &Path) -> Option<(PathBuf, String)> {
+    let link = load_shortcut(path)?;
+    let (target, _) = stored_target(&link)?;
+    let mut arguments = [0u16; 1024];
+    // SAFETY: `arguments` is a writable buffer whose length the binding passes.
+    unsafe { link.GetArguments(&mut arguments) }.ok()?;
+    let len = arguments.iter().position(|&c| c == 0)?;
+    Some((target, String::from_utf16_lossy(&arguments[..len])))
+}
+
+fn load_shortcut(path: &Path) -> Option<IShellLinkW> {
     com();
     let file: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     // SAFETY: standard COM creation of the system shortcut object on a COM-initialised thread.
@@ -96,6 +111,11 @@ pub fn shortcut_details(path: &Path) -> Option<(PathBuf, bool)> {
     let persist: IPersistFile = link.cast().ok()?;
     // SAFETY: `file` is a null-terminated path that outlives the call; read-only access.
     unsafe { persist.Load(PCWSTR(file.as_ptr()), STGM_READ) }.ok()?;
+    Some(link)
+}
+
+/// Where `link` points and whether that was a folder, as it recorded them.
+fn stored_target(link: &IShellLinkW) -> Option<(PathBuf, bool)> {
     let mut target = [0u16; 32_768];
     let mut find = WIN32_FIND_DATAW::default();
     // SAFETY: `target` is a writable buffer whose length the binding passes; flag 0 asks for the

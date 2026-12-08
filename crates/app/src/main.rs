@@ -47,6 +47,7 @@ mod settings_page;
 mod shell;
 mod shortcut_list;
 mod sidebar;
+mod start_with_windows;
 mod strings;
 mod tab_moving;
 mod tags;
@@ -151,11 +152,12 @@ fn main() {
             previews::Previews::init(cx);
             live_preview::LivePreviews::init(cx);
             recent_files::RecentFiles::init(cx);
-            search_index::SearchIndex::init(cx);
+            search_index::SearchIndex::init(launch.in_background(), cx);
             watching::init(cx);
             recycle_bin::BinWatch::init(cx);
             operations::init(cx);
             updates::init(cx);
+            start_with_windows::init(cx);
             background::init(cx);
             clipboard::init(cx);
             log::info!(
@@ -163,15 +165,25 @@ fn main() {
                 started.elapsed().as_millis()
             );
 
-            windows::open_at_start(cx);
+            let in_background = launch.in_background();
+            if in_background {
+                background::start_without_window(cx);
+            } else {
+                windows::open_at_start(cx);
+            }
             launch.begin(cx);
             replace_explorer::begin(cx);
             jump_list::init(cx);
-            cx.activate(true);
+            if !in_background {
+                cx.activate(true);
+            }
             // The right-click menu's helper, made ready once start-up is over (PLAN.md §5.5).
             cx.spawn(async |cx| {
                 cx.background_executor().timer(MENU_HELPER_AFTER).await;
-                shile_platform::shell_menu::warm_up();
+                // With no window it's made ready when one opens.
+                if !cx.update(|cx| background::is_windowless(cx)) {
+                    shile_platform::shell_menu::warm_up();
+                }
                 archives::take_out::clear_leftovers();
             })
             .detach();

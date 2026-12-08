@@ -1,5 +1,5 @@
 //! Running with no window open (the quiet index, task 4; Settings ▸ Start-up, off by default):
-//! closing the last window leaves Shile running, with an icon by the clock, so the whole-PC search
+//! closing the last window leaves Shile running, with an icon in the system tray, so the whole-PC search
 //! list stays current and Shile opens at once. Copies and moves go on too (owner, 2026-12-08).
 //!
 //! - **The icon** ([`shile_platform::notification_icon`]) is there the whole time the setting is on,
@@ -24,7 +24,9 @@ use shile_platform::notification_icon::{Asked, NotificationIcon, Wording};
 use shile_platform::{background, shell_menu};
 
 use crate::strings::{self, background as text};
-use crate::{archives, file_ops, icons, previews, settings, thumbnails, windows};
+use crate::{
+    archives, file_ops, icons, previews, settings, start_with_windows, thumbnails, windows,
+};
 
 const WORDING: Wording = Wording {
     name: strings::APP_NAME,
@@ -94,7 +96,7 @@ pub fn init(cx: &mut App) {
                 executor
                     .spawn(async move {
                         if going.join().is_err() {
-                            log::error!("the thread of the icon by the clock panicked");
+                            log::error!("the thread of the icon in the system tray panicked");
                         }
                     })
                     .await;
@@ -102,6 +104,35 @@ pub fn init(cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// Turns the setting on or off. Starting with Windows needs it, so that goes off with it.
+pub fn set(on: bool, cx: &mut App) {
+    settings::update(cx, |s| s.keep_running = on);
+    if !on {
+        start_with_windows::set(false, cx);
+    }
+}
+
+/// Shile was started with Windows ([`crate::start_with_windows`]): it runs with no window from the
+/// start. Ends it if the setting is off, as nothing would show that it runs.
+pub fn start_without_window(cx: &mut App) {
+    if !is_on(cx) {
+        log::info!("started with Windows, but not to run in the background: ending");
+        cx.quit();
+        return;
+    }
+    log::info!("started in the background");
+    let background = cx.global::<GlobalBackground>().0.clone();
+    background.update(cx, |background, cx| {
+        background.windowless = true;
+        background.settle(cx);
+    });
+}
+
+/// Whether Shile runs with no window.
+pub fn is_windowless(cx: &App) -> bool {
+    cx.global::<GlobalBackground>().0.read(cx).windowless
 }
 
 /// The last window closed and Shile stays.
@@ -193,10 +224,10 @@ impl Background {
                 let asked = self.asked.clone();
                 self.icon = NotificationIcon::show(WORDING, colours, move |what| {
                     if asked.unbounded_send(what).is_err() {
-                        log::debug!("the icon by the clock was used as Shile closed");
+                        log::debug!("the icon in the system tray was used as Shile closed");
                     }
                 })
-                .inspect_err(|e| log::error!("no icon by the clock: {e}"))
+                .inspect_err(|e| log::error!("no icon in the system tray: {e}"))
                 .ok();
             }
             None => {}

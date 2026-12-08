@@ -149,13 +149,14 @@ struct GlobalIndex(Entity<SearchIndex>);
 impl Global for GlobalIndex {}
 
 impl SearchIndex {
-    /// Creates the app-wide index and, if it's turned on, starts keeping it.
-    pub fn init(cx: &mut App) {
+    /// Creates the app-wide index and, if it's turned on, starts keeping it (`at_sign_in`: no drive
+    /// is read for the first few minutes).
+    pub fn init(at_sign_in: bool, cx: &mut App) {
         let entity = cx.new(|cx| {
             // The switch or the drive ticks changed: start again for what's chosen now.
             let on_settings = settings::observe(cx, |index: &mut Self, cx| {
                 if settings::current(cx).search_index != index.choice {
-                    index.restart(false, cx);
+                    index.restart(false, Timing::default(), cx);
                 }
             });
             Self {
@@ -172,7 +173,12 @@ impl SearchIndex {
         entity.update(cx, |index, cx| {
             index.find_internal_drives(cx);
             if settings::current(cx).search_index.on {
-                index.restart(false, cx);
+                let timing = if at_sign_in {
+                    Timing::after_sign_in()
+                } else {
+                    Timing::default()
+                };
+                index.restart(false, timing, cx);
             }
         });
         // The last changes are saved as the helpers stop. GPUI waits for this, up to 200 ms.
@@ -205,7 +211,7 @@ impl SearchIndex {
     /// "Rebuild now" (Settings ▸ Search): reads every covered drive afresh; the saved lists
     /// keep answering meanwhile.
     pub fn rebuild(cx: &mut App) {
-        Self::global(cx).update(cx, |index, cx| index.restart(true, cx));
+        Self::global(cx).update(cx, |index, cx| index.restart(true, Timing::default(), cx));
     }
 
     /// Whether the index is on.
@@ -307,7 +313,7 @@ impl SearchIndex {
 
     /// Stops the helpers running now and, if the index is on, starts new ones for the drives
     /// chosen now (`read_now`: each reads its drive afresh, "Rebuild now").
-    fn restart(&mut self, read_now: bool, cx: &mut Context<Self>) {
+    fn restart(&mut self, read_now: bool, timing: Timing, cx: &mut Context<Self>) {
         self.stop.ask();
         self.stop = Stop::default();
         self.generation += 1;
@@ -332,7 +338,7 @@ impl SearchIndex {
                 {
                     log::error!("the previous search index helpers panicked");
                 }
-                run_drives(&choice, read_now, &stop, &send);
+                run_drives(&choice, read_now, timing, &stop, &send);
             });
         match spawned {
             Ok(handle) => self.running = Some(handle),
@@ -371,6 +377,7 @@ fn drive_letter(path: &Path) -> Option<char> {
 fn run_drives(
     choice: &IndexChoice,
     read_now: bool,
+    timing: Timing,
     stop: &Stop,
     send: &mpsc::UnboundedSender<(char, Report)>,
 ) {
@@ -391,6 +398,7 @@ fn run_drives(
                     letter,
                     file,
                     read_now,
+                    timing,
                     watcher.as_deref(),
                     &stop,
                     &|report| {
@@ -418,6 +426,7 @@ fn keep_drive(
     letter: char,
     file: Option<PathBuf>,
     read_now: bool,
+    timing: Timing,
     watcher: Option<&Watcher>,
     stop: &Stop,
     report: &dyn Fn(Report),
@@ -451,7 +460,7 @@ fn keep_drive(
         threads,
         prepare_thread: &shile_platform::background::lower_this_thread,
         journal: journal.as_ref().map(|journal| journal as &dyn Journal),
-        timing: Timing::default(),
+        timing,
         read_now,
     };
     keeper::run(&job, &WindowsFs, &events, &mut rewatch, &stop.asked, report);

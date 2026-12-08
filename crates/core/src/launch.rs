@@ -14,6 +14,10 @@ pub const FROM_WINDOWS: &str = "--from-windows";
 /// On the command line: open a new window, whatever the setting says (the taskbar button's menu).
 pub const NEW_WINDOW: &str = "--new-window";
 
+/// On the command line when Windows starts Shile as the user signs in
+/// (`platform::start_with_windows`): no window, only the icon in the system tray.
+pub const IN_BACKGROUND: &str = "--in-background";
+
 /// On the command line: take back what Shile put into Windows, then end (`app::uninstall`). Only the
 /// uninstaller (`installer/shile.iss`) uses it.
 pub const BEFORE_UNINSTALL: &str = "--before-uninstall";
@@ -24,6 +28,9 @@ const SELECT: u16 = b'*' as u16;
 
 /// The same for a request for a new window ([`How::NewWindow`]).
 const IN_NEW_WINDOW: u16 = b'+' as u16;
+
+/// The same for a request for nothing at all ([`How::InBackground`]).
+const NOTHING: u16 = b'-' as u16;
 
 /// The most text a request may hold, in UTF-16 units: more is not from Shile.
 const MAX_UNITS: usize = 256 * 1024;
@@ -63,6 +70,8 @@ pub enum How {
     NewWindow,
     /// Selected, in the folders they're in, which were just opened.
     Select,
+    /// Nothing is shown: Shile only runs. Never with paths.
+    InBackground,
 }
 
 /// What Shile was started to show: full paths of folders or files. Empty: just Shile itself.
@@ -80,16 +89,21 @@ impl Request {
         absolute: &dyn Fn(&str) -> String,
     ) -> Self {
         let mut how = How::Open;
-        let paths = args
+        let paths: Vec<_> = args
             .into_iter()
             .inspect(|arg| {
                 if arg == NEW_WINDOW {
                     how = How::NewWindow;
+                } else if arg == IN_BACKGROUND {
+                    how = How::InBackground;
                 }
             })
             .filter(|arg| !arg.trim().is_empty() && !arg.starts_with("--"))
             .map(|arg| absolute(&unquote_drive(&arg)))
             .collect();
+        if how == How::InBackground && !paths.is_empty() {
+            how = How::Open;
+        }
         Self { paths, how }
     }
 
@@ -111,6 +125,7 @@ impl Request {
             How::Open => None,
             How::NewWindow => Some(IN_NEW_WINDOW),
             How::Select => Some(SELECT),
+            How::InBackground => Some(NOTHING),
         };
         mark.into_iter().chain(paths).collect()
     }
@@ -123,6 +138,8 @@ impl Request {
         let (how, units) = match units {
             [SELECT, rest @ ..] => (How::Select, rest),
             [IN_NEW_WINDOW, rest @ ..] => (How::NewWindow, rest),
+            [NOTHING] => (How::InBackground, &[][..]),
+            [NOTHING, ..] => return None,
             _ => (How::Open, units),
         };
         if units.is_empty() && how != How::Select {
@@ -208,6 +225,20 @@ mod tests {
         assert_eq!(how(&[NEW_WINDOW, r"D:\Work"]), How::NewWindow);
         assert_eq!(how(&[r"D:\Work"]), How::Open);
         assert!(from(&[NEW_WINDOW]).is_empty());
+    }
+
+    #[test]
+    fn started_with_windows_nothing_is_shown() {
+        let read = |args: &[&str]| {
+            let args = args.iter().map(|a| (*a).to_owned());
+            Request::from_args(args, &str::to_owned)
+        };
+        let request = read(&[IN_BACKGROUND]);
+        assert_eq!(request.how, How::InBackground);
+        assert_eq!(Request::decode(&request.encode()), Some(request));
+        // Something to show is shown.
+        assert_eq!(read(&[IN_BACKGROUND, r"D:\Work"]).how, How::Open);
+        assert_eq!(Request::decode(&[NOTHING, 67, 0]), None);
     }
 
     #[test]

@@ -1139,6 +1139,16 @@ menu's helper). `windows::come_back` (the window used last, or the windows opene
 `session::start_again`). `file_ops`: a question whose window has closed is asked in the window used last;
 `tell_of_trouble` / `tell_anywhere` bring the windows back when something went wrong.
 
+Starting with Windows (Quiet index task 5): `platform::start_with_windows` (`Shile.lnk` in the user's Startup
+folder, the only thing written: `state`, `turn_on`, `turn_off`; Shile's own is known by the program it starts and
+`--in-background`; what Windows' own Startup settings say is only read, from the registry).
+`app::start_with_windows` (the switch: no value in the settings file, the shortcut itself is looked at; one step
+at a time, the last wish counts; off and on together with `keep_running`; not offered by a portable Shile,
+`data_folder::is_portable`). `core::launch`: `How::InBackground` (handed to a running Shile it does nothing).
+`background::start_without_window` (ends Shile if `keep_running` is off). `Timing::after_sign_in` (no drive read for
+3 minutes). `windows::warn` (a warning in the window used last; shared with `replace_explorer`, whose
+look at start-up now waits for a window). `uninstall` takes the shortcut away.
+
 Phase 5 sweep (task 8): `core::search::contains` (`Word`: whether a name holds a typed word and
 where, ignoring case and accents; used by `matcher` for everything but the "similar" names, which
 stay nucleo's fuzzy match). `app::explorer::search_highlights` (the typed letters drawn highlighted,
@@ -1837,6 +1847,8 @@ cannot change any file, so it is safe to use daily from the start.
 | 2026-12-08 | **Tab styles** (owner, after seeing the mockups: all of them, and more, with the user picking one in Settings; inactive tabs always have a faint see-through fill, not only on hover). Built the same day: §12, "Tab styles task list". They go into 0.1.1, which waits for them. Claude's choices: ten styles, Classic (today's) as the default, the names, the last four styles (E6 to E9). |
 | 2026-12-08 | **A slider for how much inactive tabs' background shows** (owner), under the tab styles in Settings. Claude's choices: 0 to 100 % in steps of 5, for every style alike; 15 % is the faint look the owner had settled on and the default; 100 % is 8 % opaque, the most that keeps names readable. |
 | 2026-12-08 | **Quiet index** (owner: the search list always up to date with the least work for the drives; agreed after a look at how Arke does it, RESEARCH.md §5). Order: save only the changes; test reading Windows' change journal without administrator rights, and catch up from it if that works; then "Keep running in the background" and "Start with Windows", two switches, **both off by default**; an administrator helper only if the journal test fails and the owner still wants it. The icon by the clock shows only while background running is on (replaces "no icon near the clock", 2026-12-07, for that case). Not copied: Arke's rule of reading again only once the list is 24 hours old, as new files could be missing from results without a word. Task list in §12. |
+| 2026-12-08 | **"System tray"** is what Shile's texts and the installer call the place of its icon (owner: that's the name people know), not "by the clock". |
+| 2026-12-08 | **Start with Windows** (Quiet index task 5; Claude's choices). Its own group "When Windows starts". No value in the settings file: the shortcut in the Startup folder is the setting, so the switch can't disagree with it. If the user turned Shile off in Windows' own Startup settings, Shile doesn't get round that: it says where to allow it. Something else called Shile in the Startup folder is never touched. No drive is read in the first 3 minutes; catching up from the journal isn't held up. |
 | 2026-12-08 | **Keep running in the background** (Quiet index task 4). Owner: the wording as shown; the icon's menu is Open Shile and Quit Shile; **the icon is there the whole time the setting is on**, window or not; **closing the last window doesn't stop a copy**: it goes on, and the window opens again if Shile has to ask something or something wasn't done. Quitting from the icon stops it, as closing did. Claude's choices: the name question of a copy whose window closed is asked in another open window too, instead of cancelling it (also with the setting off); closing a window while such a question is open still cancels that copy; typed archive passwords are forgotten when the last window closes and nothing is being unpacked ("until you close Shile"); with no window, whatever is asked for opens in a tab, as at a start; Windows' own "too big for the Recycle Bin" question is asked without a window if that one has closed (before, Windows took it for a no). |
 | 2026-12-08 | **Catching up from the change journal** (Quiet index task 3; Claude's choices, nothing visible). Only folders made or renamed are looked up by number, not files: their folder's listing shows them, compared by exact name, size, date and flags as a full read would see them. Nothing of the list's own format changed: the place in the journal is in the small file beside it, so lists from 0.1.1 are read once more, then followed. The place saved is always on the early side (changes replayed twice do no harm). A weekly full read comes after catching up, not instead of it. |
 
@@ -1858,7 +1870,9 @@ None at the moment.
 
 **Keep running in the background (quiet index task 4): built 2026-12-08, waiting for the owner to try it** (§10, §5; what was checked is in the task list "Quiet index" below). 1,520 tests pass, clippy and fmt clean, self-review done.
 
-**Next to build: the quiet index, task 5** (start with Windows; task list below). **Task 3 (catch up from the journal) built 2026-12-08**: nothing visible but the list being current at once after a start; new tests on a pretend journal and the fake disk, all pass, self-review done; checked on all internal drives and in the real app (results in the task list). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
+**Start with Windows (quiet index task 5): built 2026-12-08, waiting for the owner to try it** (§10, §5; what was checked is in the task list "Quiet index" below). 1,528 tests pass, clippy and fmt clean, self-review done.
+
+**Next: the quiet index, task 6** (the sweep, then ask the owner about a new version; task list below). **Task 3 (catch up from the journal) built 2026-12-08**: nothing visible but the list being current at once after a start; new tests on a pretend journal and the fake disk, all pass, self-review done; checked on all internal drives and in the real app (results in the task list). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
 
 **Also waiting: the owner updates from 0.1.0 to 0.1.1 inside Shile** (Settings ▸ About), the first real update, and says how it went.
 
@@ -2201,12 +2215,25 @@ is quieter hard drives and a list that's current sooner.
      the installer's new message (not built), an update or signing out with no window, ejecting a drive with no
      window, several windows or workspaces, an archive failing with no window, light theme, another screen scaling, Windows 10.
 
-5. [ ] **Start with Windows** (Settings ▸ Start-up, its own switch, off by default; needs task 4's, and turns it
+5. [x] **Start with Windows** (built 2026-12-08; Settings ▸ Start-up, its own switch, off by default; needs task 4's, and turns it
    on). A shortcut in the user's own Startup folder, so no registry writing (S6); it starts Shile with no window.
    Removed when the switch goes off and by the uninstaller; only Shile's own shortcut is ever touched. The switch
    shows what's really so, also when Windows' own Startup settings turned it off. A portable Shile doesn't offer
    it. The index waits a few minutes after sign-in before any full read, so the PC's own start isn't slowed.
    Checked for real only with the owner's OK, and put back.
+
+   **Checked (2026-12-08, debug build, Windows 11, `APPDATA` pointed at a scratch folder, screenshots; the Startup
+   folder with the owner's OK, empty again afterwards):**
+   - One click turned on both switches and made the shortcut; Shile started through it had no window; a window
+     opened by a normal start showed both switches on; turning "Keep running" off turned both off and took the shortcut away.
+   - Started this way: low priority, 64 MB, no window; a second such start ended and opened nothing; with "Keep
+     running" off it ended by itself.
+   - C: with no saved list was first read exactly 3 minutes after the start.
+   - By chance, what task 3 couldn't try: Windows really lost changes on C: (the tests were running), and the list caught
+     up from the journal by itself (17,925 records in 0.13 s, no read).
+   - **Not tried**: really signing in, Windows' own Startup settings turning it off (a test covers reading that) and the
+     notice then, the notice when the name is taken, the uninstaller, a portable Shile, light theme, Windows 10.
+   - A debug build started this way shows its log window; a release build has none.
 
 6. [ ] **Sweep**: review, measurements, README and Settings texts ("Search" says how the list is kept current).
    Then ask the owner about a new version. If task 2 failed, ask whether an administrator helper is wanted
@@ -3824,3 +3851,4 @@ them at all.
 - 2026-12-08 — Quiet index task 1 (save only the changes) built, and task 2 (the journal without administrator rights) tested: good enough, though names are never given. Next: task 3 (§12).
 - 2026-12-08 — Quiet index task 3 (catch up from the change journal) built: no drive is read at start any more unless the journal is in doubt, plus once a week. Next: task 4, beginning with its wording and menu for the owner (§12).
 - 2026-12-08 — Quiet index task 4 (keep running in the background, with an icon by the clock) built, waiting for the owner to try it. Next: task 5 (start with Windows).
+- 2026-12-08 — Quiet index task 5 (start with Windows) built; "by the clock" became "system tray" in all texts. Next: task 6 (sweep).

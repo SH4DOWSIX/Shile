@@ -94,10 +94,16 @@ impl SettingsPage {
         // Settings ▸ About: how far an update is, and whether Shile may close for it.
         subscriptions.push(cx.observe(&crate::updates::global(cx), |_, _, cx| cx.notify()));
         subscriptions.extend(crate::file_ops::observe_busy(cx, |_, cx| cx.notify()));
+        // Whether Shile starts with Windows, which Windows' own settings change too.
+        let start = crate::start_with_windows::global(cx);
+        subscriptions.push(cx.observe(&start, |_, _, cx| cx.notify()));
+        cx.defer(crate::start_with_windows::look_again);
         // Keys typed after the page has gone or its window isn't in use are never for it.
         cx.on_release(|_, cx| key_capture::stop(cx)).detach();
         subscriptions.push(cx.observe_window_activation(window, |_, window, cx| {
-            if !window.is_window_active() {
+            if window.is_window_active() {
+                crate::start_with_windows::look_again(cx);
+            } else {
                 key_capture::stop(cx);
             }
         }));

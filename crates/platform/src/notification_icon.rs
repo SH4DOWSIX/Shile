@@ -1,4 +1,4 @@
-//! Shile's icon by the clock (Windows calls the place the notification area), while Shile keeps
+//! Shile's icon in the system tray (Windows calls the place the notification area), while Shile keeps
 //! running in the background: a click asks for Shile, a right-click shows a menu of two lines, and
 //! it can say once that Shile is still running.
 //!
@@ -108,7 +108,7 @@ impl NotificationIcon {
             .name("notification-icon".into())
             .spawn(move || {
                 if let Err(e) = run(wording, theirs, Box::new(asked)) {
-                    log::error!("no icon by the clock: {e}");
+                    log::error!("no icon in the system tray: {e}");
                 }
             })?;
         Ok(Self {
@@ -155,7 +155,7 @@ fn post(window: isize, message: u32) {
     let window = HWND(window as *mut core::ffi::c_void);
     // SAFETY: posting a plain message; if the window has gone, Windows says so.
     if let Err(e) = unsafe { PostMessageW(Some(window), message, WPARAM(0), LPARAM(0)) } {
-        log::debug!("the icon by the clock has gone: {e}");
+        log::debug!("the icon in the system tray has gone: {e}");
     }
 }
 
@@ -248,7 +248,7 @@ fn run(
 }
 
 impl State {
-    /// Puts the icon by the clock; tries again later if Explorer isn't ready for it.
+    /// Puts the icon in the system tray; tries again later if Explorer isn't ready for it.
     fn put_there(&self, window: HWND) {
         let mut data = self.data(window);
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
@@ -272,7 +272,7 @@ impl State {
         };
         self.there.set(there);
         if !there {
-            log::debug!("Windows didn't take the icon by the clock yet");
+            log::debug!("Windows didn't take the icon in the system tray yet");
         }
     }
 
@@ -336,7 +336,7 @@ impl State {
             Ok(MENU_OPEN) => (self.asked)(Asked::Open),
             Ok(MENU_QUIT) => (self.asked)(Asked::Quit),
             Ok(_) => {}
-            Err(e) => log::warn!("the menu of the icon by the clock: {e}"),
+            Err(e) => log::warn!("the menu of the icon in the system tray: {e}"),
         }
     }
 
@@ -484,7 +484,7 @@ unsafe extern "system" fn procedure(
         // SAFETY: everything else gets Windows' usual handling.
         Ok(false) => unsafe { DefWindowProcW(window, message, wparam, lparam) },
         Err(_) => {
-            log::error!("a message to the icon by the clock went wrong");
+            log::error!("a message to the icon in the system tray went wrong");
             LRESULT(0)
         }
     }

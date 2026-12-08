@@ -92,7 +92,7 @@ end;
 function StillOpen: String;
 begin
   Result := '{#Name} is open. Close it (let it finish any copying first), then try again.' + #13#10#13#10
-    + 'No window to close? Right-click its icon by the clock and choose Quit {#Name}.';
+    + 'No window to close? Right-click its icon in the system tray and choose Quit {#Name}.';
 end;
 
 // Started by Shile itself (crates/platform/src/update_file.rs), which is closing.

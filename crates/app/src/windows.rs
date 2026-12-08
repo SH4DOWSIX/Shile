@@ -23,10 +23,10 @@
 //! window asking may be the one changed.
 
 use gpui::{
-    AnyWindowHandle, App, AppContext as _, Global, TitlebarOptions, WeakEntity, Window,
-    WindowBounds, WindowOptions, point, px, size,
+    AnyWindowHandle, App, AppContext as _, Global, SharedString, TitlebarOptions, WeakEntity,
+    Window, WindowBounds, WindowOptions, point, px, size,
 };
-use gpui_component::Root;
+use gpui_component::{Root, WindowExt as _, notification::Notification};
 use shile_core::session::{Deleted, Session, WorkspaceId};
 use shile_core::{Location, Place};
 use shile_platform::window_frame;
@@ -179,6 +179,22 @@ pub fn activate(window: &ShileWindow, cx: &mut App) {
         .update(cx, |_, window, _| window.activate_window());
     if done.is_err() {
         log::debug!("the window to bring forward closed");
+    }
+}
+
+/// Shows a warning that stays until it's closed, in the window used last.
+pub fn warn(title: &'static str, message: SharedString, cx: &mut App) {
+    let Some(front) = front(cx) else {
+        return;
+    };
+    let told = front.handle.update(cx, |_, window, cx| {
+        window.push_notification(
+            Notification::warning(message).title(title).autohide(false),
+            cx,
+        );
+    });
+    if told.is_err() {
+        log::debug!("the window closed before its warning: {title}");
     }
 }
 

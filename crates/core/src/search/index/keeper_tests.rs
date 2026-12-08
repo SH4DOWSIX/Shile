@@ -22,6 +22,7 @@ pub(super) fn quick() -> Timing {
         gather: Duration::from_millis(10),
         fold_at: 1_000,
         save_every: Duration::from_secs(3_600),
+        first_read_delay: Duration::ZERO,
         reread_delay: Duration::from_millis(20),
         min_between_reads: Duration::ZERO,
         full_read_every: Duration::from_secs(7 * 24 * 3_600),
@@ -209,6 +210,29 @@ fn with_no_saved_list_the_drive_is_read_and_saved() {
     keeper.finish();
     let (saved, _) = store::load(&file).expect("saved list");
     assert!(list_holds(&saved, r"C:\top.txt"));
+}
+
+/// Signing in: the PC is busy, so no drive is read for a while, saved list or not.
+#[test]
+fn a_start_at_sign_in_reads_no_drive_at_first() {
+    let after = Timing::after_sign_in();
+    let soon = Timing::default();
+    assert!(after.first_read_delay >= Duration::from_secs(120));
+    assert_eq!(after.first_read_delay, after.reread_delay);
+    assert_eq!(soon.first_read_delay, Duration::ZERO);
+
+    let fs = sample();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let delayed = Timing {
+        first_read_delay: Duration::from_millis(300),
+        ..quick()
+    };
+    let keeper = Running::start(&fs, Some(dir.path().join("C.index")), delayed);
+    let early = keeper.reports_within(Duration::from_millis(100));
+    assert!(matches!(early[..], [Report::Loading]), "{early:?}");
+    keeper.reading();
+    keeper.ready_with(r"C:\top.txt");
+    keeper.finish();
 }
 
 /// However young the saved list is, changes since it was saved may be missing from it.

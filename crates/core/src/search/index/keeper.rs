@@ -67,6 +67,8 @@ pub struct Timing {
     pub fold_at: usize,
     /// Save the changes once the oldest unsaved one has waited this long.
     pub save_every: Duration,
+    /// How long after the start a drive with no saved list is read.
+    pub first_read_delay: Duration,
     /// How long after the start a drive with a saved list is read, if it has to be (so start-up
     /// isn't slowed).
     pub reread_delay: Duration,
@@ -93,6 +95,7 @@ impl Default for Timing {
             gather: Duration::from_secs(1),
             fold_at: 20_000,
             save_every: Duration::from_secs(10 * 60),
+            first_read_delay: Duration::ZERO,
             reread_delay: Duration::from_secs(30),
             min_between_reads: Duration::from_secs(10 * 60),
             full_read_every: Duration::from_secs(7 * 24 * 60 * 60),
@@ -101,6 +104,19 @@ impl Default for Timing {
             mark_every: Duration::from_secs(60),
             rewatch_after: Duration::from_secs(60),
             retry_after: Duration::from_secs(10 * 60),
+        }
+    }
+}
+
+impl Timing {
+    /// For a start as the user signs in: the PC is busy enough with its own start, so no drive is
+    /// read for a few minutes. (Catching up from the journal isn't held up.)
+    pub fn after_sign_in() -> Self {
+        let delay = Duration::from_secs(3 * 60);
+        Self {
+            first_read_delay: delay,
+            reread_delay: delay,
+            ..Self::default()
         }
     }
 }
@@ -322,7 +338,7 @@ impl Keeper<'_> {
                 }
             });
         let Some((list, id)) = saved else {
-            self.read_at = Some(Instant::now());
+            self.read_at = Some(Instant::now() + self.job.timing.first_read_delay);
             return;
         };
         let items = list.len();

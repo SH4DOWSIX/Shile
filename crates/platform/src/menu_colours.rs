@@ -1,5 +1,5 @@
 //! Draws Windows' own menus dark or light, matching Shile rather than Windows' setting: the
-//! right-click menu ([`crate::shell_menu`]) and the menu of the icon by the clock
+//! right-click menu ([`crate::shell_menu`]) and the menu of the icon in the system tray
 //! ([`crate::notification_icon`]).
 //!
 //! Windows has no public switch for this. Explorer and many programs (Notepad++, for one) use

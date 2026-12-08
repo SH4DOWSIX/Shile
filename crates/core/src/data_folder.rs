@@ -23,6 +23,14 @@ pub fn app_data_dir() -> Option<PathBuf> {
     FOLDER.clone()
 }
 
+/// Whether this is a portable Shile.
+pub fn is_portable() -> bool {
+    // `%APPDATA%\Shile` can't have that name.
+    FOLDER
+        .as_deref()
+        .is_some_and(|folder| folder.ends_with(PORTABLE))
+}
+
 fn choose(program: Option<&Path>, appdata: Option<&Path>) -> Option<PathBuf> {
     program
         .and_then(Path::parent)

@@ -114,6 +114,11 @@ fn listen_for_item(folder: String, heard: mpsc::UnboundedSender<Request>) {
 }
 
 impl Launch {
+    /// Windows started Shile as the user signed in: no window is wanted.
+    pub fn in_background(&self) -> bool {
+        self.first.how == How::InBackground
+    }
+
     /// Opens what Shile was started with (the windows are open), then follows later requests.
     pub fn begin(self, cx: &mut App) {
         // At start-up always a tab: a second window beside the first would be one too many.
@@ -131,7 +136,9 @@ impl Launch {
                 opening = Some(cx.update(|cx| {
                     let open_in = match request.how {
                         How::NewWindow => OpenOutside::NewWindow,
-                        How::Open | How::Select => settings::current(cx).open_outside,
+                        How::Open | How::Select | How::InBackground => {
+                            settings::current(cx).open_outside
+                        }
                     };
                     open(request, open_in, cx)
                 }));
@@ -144,9 +151,14 @@ impl Launch {
 /// Shows what `request` asks for. With no places in it: the window used last, or a new one. The
 /// task is over once it shows.
 fn open(request: Request, open_in: OpenOutside, cx: &mut App) -> Task<()> {
-    if request.how == How::Select {
-        select_items(&request, cx);
-        return Task::ready(());
+    match request.how {
+        How::Select => {
+            select_items(&request, cx);
+            return Task::ready(());
+        }
+        // It runs already.
+        How::InBackground => return Task::ready(()),
+        How::Open | How::NewWindow => {}
     }
     // With no window open (Shile runs in the background) this is like a start: the windows come
     // back, and what's asked for goes in a tab.

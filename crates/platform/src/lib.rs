@@ -21,7 +21,7 @@
 //! - [`listing`]: fast folder listing ([`WindowsFs`], the real-disk `Fs`).
 //! - [`menu_colours`]: Windows' own menus drawn dark or light.
 //! - [`network`]: network locations saved in Windows, and computers found on the network.
-//! - [`notification_icon`]: Shile's icon by the clock, and its menu.
+//! - [`notification_icon`]: Shile's icon in the system tray, and its menu.
 //! - [`pdf_helper`]: words looked for in PDFs, by a separate helper process.
 //! - [`pointer`]: which window the mouse pointer is over (a tab dragged between windows).
 //! - [`preview_handlers`]: Windows' own previewers (PDF, Office…), shown live by a separate
@@ -34,6 +34,7 @@
 //! - [`shell_open`]: opening files with their program; where shortcuts point.
 //! - [`show_in_folder`]: which item another app's "show in folder" wants selected.
 //! - [`single_instance`]: one running Shile; a later one hands its folders over and ends.
+//! - [`start_with_windows`]: Shile's shortcut in the user's Startup folder.
 //! - [`terminal`]: opening a terminal (Windows Terminal, else PowerShell) in a folder.
 //! - [`thumbnails`]: Windows' thumbnails as pixels, made by a separate helper process.
 //! - [`time`]: file times in local time, with Windows' own daylight-saving rules.
@@ -89,6 +90,7 @@ pub mod shell_menu;
 pub mod shell_open;
 pub mod show_in_folder;
 pub mod single_instance;
+pub mod start_with_windows;
 pub mod terminal;
 pub mod thumbnails;
 pub mod time;

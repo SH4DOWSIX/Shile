@@ -8,8 +8,8 @@ use shile_core::places::KnownFolder;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{
     FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Music, FOLDERID_NetHood,
-    FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_Recent, FOLDERID_Videos, KF_FLAG_DONT_VERIFY,
-    SHGetKnownFolderPath,
+    FOLDERID_Pictures, FOLDERID_Profile, FOLDERID_Recent, FOLDERID_Startup, FOLDERID_Videos,
+    KF_FLAG_DONT_VERIFY, SHGetKnownFolderPath,
 };
 use windows::core::GUID;
 
@@ -38,6 +38,11 @@ pub fn network_shortcuts() -> Option<PathBuf> {
 /// profile). Doesn't check that it exists.
 pub fn recent() -> Option<PathBuf> {
     by_id(&FOLDERID_Recent)
+}
+
+/// Where Windows keeps what the user wants started when they sign in. Doesn't check that it exists.
+pub(crate) fn startup() -> Option<PathBuf> {
+    by_id(&FOLDERID_Startup)
 }
 
 fn by_id(id: &GUID) -> Option<PathBuf> {

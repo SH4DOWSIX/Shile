@@ -187,6 +187,9 @@ fn files_are_written_only_by_the_engine_and_shiles_own_files() {
             // Shile's own folder: clears what Shile made there, never a file that was written to
             // since, never through a link.
             "platform/src/file_ops/shelf.rs",
+            // Starting with Windows: only Shile's own shortcut in the user's Startup folder, recognised
+            // by what it starts and how, is made (never replacing anything else) or taken away.
+            "platform/src/start_with_windows.rs",
             // Shile's own files in %APPDATA%\Shile.
             "core/src/json_store.rs",
             "core/src/log_file.rs",
@@ -210,6 +213,23 @@ fn files_are_written_only_by_the_engine_and_shiles_own_files() {
             // The change journal: a drive's root opened to list it and read its attributes only,
             // sharing everything; the journal is asked and read, never made or changed.
             "platform/src/change_journal.rs",
+        ],
+    );
+}
+
+#[test]
+fn starting_with_windows_changes_only_by_its_switch() {
+    fence(
+        "S5: what starts with Windows changes only by the user's switch, and when uninstalling.",
+        &[
+            "shortcut::turn_on",
+            "shortcut::turn_off",
+            "platform::start_with_windows",
+        ],
+        // The second only names the errors.
+        &[
+            "app/src/start_with_windows.rs",
+            "app/src/strings/start_with_windows.rs",
         ],
     );
 }

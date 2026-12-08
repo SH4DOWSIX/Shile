@@ -22,7 +22,8 @@ use super::picture::Subject;
 use super::{accent_picker, tab_fill_slider, tab_style_tiles, theme_tiles};
 use crate::strings::background as background_text;
 use crate::strings::replace_explorer as replace_text;
-use crate::{keymap, replace_explorer, settings, strings};
+use crate::strings::start_with_windows as start_text;
+use crate::{background, keymap, replace_explorer, settings, start_with_windows, strings};
 
 /// A category: its name and icon, what the picture shows beside it, and its cards.
 pub struct Category {
@@ -280,15 +281,10 @@ fn start_up(_: &Window, _: &App) -> Vec<Group> {
     )
     .about(replace_text::SETTING_ABOUT)
     .keywords(&replace_text::SETTING_KEYWORDS);
-    let keep_running = switch(
-        background_text::SETTING,
-        |s| s.keep_running,
-        |s, on| s.keep_running = on,
-        false,
-    )
-    .about(background_text::SETTING_ABOUT)
-    .keywords(&background_text::SETTING_KEYWORDS);
-    vec![
+    let keep_running = switch_by(background_text::SETTING, background::is_on, background::set)
+        .about(background_text::SETTING_ABOUT)
+        .keywords(&background_text::SETTING_KEYWORDS);
+    let mut groups = vec![
         Group::new(
             strings::SETTINGS_WHEN_OPENING,
             vec![
@@ -302,5 +298,16 @@ fn start_up(_: &Window, _: &App) -> Vec<Group> {
         ),
         Group::new(strings::SETTINGS_FROM_OUTSIDE, vec![replace, open_outside]),
         Group::new(background_text::GROUP, vec![keep_running]),
-    ]
+    ];
+    if start_with_windows::is_offered() {
+        let start = switch_by(
+            start_text::SETTING,
+            start_with_windows::is_on,
+            start_with_windows::set,
+        )
+        .about(start_text::SETTING_ABOUT)
+        .keywords(&start_text::SETTING_KEYWORDS);
+        groups.push(Group::new(start_text::GROUP, vec![start]));
+    }
+    groups
 }

@@ -151,7 +151,7 @@ pub struct Settings {
     /// Compare every copy with its original once it's made (`crate::file_ops::verify`).
     #[serde(deserialize_with = "lenient")]
     pub check_copies: bool,
-    /// Closing the last window leaves Shile running, with an icon by the clock.
+    /// Closing the last window leaves Shile running, with an icon in the system tray.
     #[serde(deserialize_with = "lenient")]
     pub keep_running: bool,
     /// The user was told, the first time, that Shile was still running.

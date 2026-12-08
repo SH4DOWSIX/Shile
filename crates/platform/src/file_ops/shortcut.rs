@@ -17,7 +17,7 @@ use windows::Win32::System::Com::StructuredStorage::{CreateStreamOnHGlobal, GetH
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistStream};
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
-use windows::core::{Interface as _, PCWSTR};
+use windows::core::{HSTRING, Interface as _, PCWSTR};
 
 use crate::errors::to_fs_error;
 
@@ -25,11 +25,16 @@ use crate::errors::to_fs_error;
 /// [`FsError::AlreadyExists`] if anything is already called `at`. Call on a thread with COM set
 /// up (the file-operation threads).
 pub(crate) fn make(at: &Path, leads_to: &Path) -> Result<Done, FsError> {
+    make_with(at, leads_to, "")
+}
+
+/// The same, for a program that's started with `arguments`.
+pub(crate) fn make_with(at: &Path, leads_to: &Path, arguments: &str) -> Result<Done, FsError> {
     // Windows would happily make a shortcut to nothing.
     if leads_to.symlink_metadata().is_err() && !leads_to.exists() {
         return Err(FsError::NotFound);
     }
-    let bytes = shortcut_bytes(leads_to).map_err(|e| to_fs_error(&e))?;
+    let bytes = shortcut_bytes(leads_to, arguments).map_err(|e| to_fs_error(&e))?;
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -46,8 +51,8 @@ pub(crate) fn make(at: &Path, leads_to: &Path) -> Result<Done, FsError> {
     Ok(Done::at(at))
 }
 
-/// The contents of a shortcut file leading to `leads_to`, put together in memory.
-fn shortcut_bytes(leads_to: &Path) -> windows::core::Result<Vec<u8>> {
+/// The contents of a shortcut file leading to `leads_to` with `arguments`, put together in memory.
+fn shortcut_bytes(leads_to: &Path, arguments: &str) -> windows::core::Result<Vec<u8>> {
     let target: Vec<u16> = leads_to.as_os_str().encode_wide().chain([0]).collect();
     // The program's starting folder: the folder the item is in, as Explorer sets it.
     let folder: Option<Vec<u16>> = leads_to
@@ -59,6 +64,9 @@ fn shortcut_bytes(leads_to: &Path) -> windows::core::Result<Vec<u8>> {
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
         link.SetPath(PCWSTR(target.as_ptr()))?;
+        if !arguments.is_empty() {
+            link.SetArguments(&HSTRING::from(arguments))?;
+        }
         if let Some(folder) = &folder {
             link.SetWorkingDirectory(PCWSTR(folder.as_ptr()))?;
         }
