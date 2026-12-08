@@ -15,7 +15,7 @@ use std::cell::Cell;
 use gpui::{
     AnyElement, Context, ElementId, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
-    div,
+    Window, div,
 };
 use shile_core::folder_tree::{Arrow, Fold, FolderTree};
 use shile_core::navigation::Root;
@@ -67,21 +67,42 @@ impl SidebarTree {
         self.scroll_pending.set(false);
     }
 
-    /// Opens or closes `location` (its arrow was clicked).
-    pub fn toggle(&mut self, location: &Location, cx: &mut Context<Self>) {
+    /// Opens or closes `location` (its arrow was clicked). The rows above it may be folded or come
+    /// back: the sidebar scrolls along, so its row stays under the mouse as far as it can.
+    fn toggle(
+        &mut self,
+        location: &Location,
+        visibility: &Visibility,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         // The user has taken over: don't jump to the current folder any more.
         self.scroll_pending.set(false);
-        if let Some(to_list) = self.tree.toggle(location) {
+        let before = self.tree.rows_before(location, visibility);
+        let to_list = self.tree.toggle(location);
+        let after = self.tree.rows_before(location, visibility);
+        if let (Some(before), Some(after)) = (before, after)
+            && before != after
+        {
+            let row = metrics::to_px(
+                metrics::SIDEBAR_ITEM_HEIGHT + metrics::SIDEBAR_ROW_GAP,
+                window,
+            );
+            let mut offset = self.scroll.offset();
+            offset.y = (offset.y + row * (before as f32 - after as f32)).min(gpui::px(0.));
+            self.scroll.set_offset(offset);
+        }
+        if let Some(to_list) = to_list {
             self.list(to_list, cx);
         }
         cx.notify();
     }
 
     /// Shows or folds the folders between the drive and where the tree starts again.
-    fn toggle_fold(&mut self, cx: &mut Context<Self>) {
+    fn toggle_fold(&mut self, root: &Location, cx: &mut Context<Self>) {
         // The folders come in right under the row clicked: no jumping to the current one.
         self.scroll_pending.set(false);
-        self.tree.toggle_fold();
+        self.tree.toggle_fold(root);
         cx.notify();
     }
 
@@ -157,6 +178,7 @@ pub fn arrow(
     location: &Location,
     arrow: Arrow,
     height: gpui::Rems,
+    visibility: &Visibility,
     tree: &Entity<SidebarTree>,
     c: &Colors,
 ) -> AnyElement {
@@ -177,6 +199,7 @@ pub fn arrow(
     };
     let tree = tree.clone();
     let target = location.clone();
+    let visibility = *visibility;
     let hover = c.text;
     slot.id(ElementId::Name(SharedString::from(format!(
         "tree-arrow:{location}"
@@ -184,10 +207,10 @@ pub fn arrow(
     .cursor_pointer()
     .child(icon.render(metrics::SIDEBAR_ARROW_SIZE, color))
     .hover(move |s| s.text_color(hover))
-    .on_click(move |_, _, cx| {
+    .on_click(move |_, window, cx| {
         // Only open or close: the row's own click (go there) mustn't happen too.
         cx.stop_propagation();
-        tree.update(cx, |tree, cx| tree.toggle(&target, cx));
+        tree.update(cx, |tree, cx| tree.toggle(&target, &visibility, window, cx));
     })
     .into_any_element()
 }
@@ -210,7 +233,7 @@ pub fn rows(
         out.push(error_row(1, &error, c));
     }
     if let Some(fold) = state.fold(root) {
-        out.push(fold_row(fold, tree, c));
+        out.push(fold_row(root, fold, tree, c));
     }
     for row in state.rows(root, visibility) {
         let here = current.is_some_and(|current| row.location.same_folder(current));
@@ -227,6 +250,7 @@ pub fn rows(
                 &row.location,
                 row.arrow.clone(),
                 metrics::SIDEBAR_ITEM_HEIGHT,
+                visibility,
                 tree,
                 c,
             ))
@@ -250,10 +274,12 @@ pub fn rows(
 
 /// The row standing for the folders between the drive and where the tree starts again: a click
 /// shows or folds them, a hover says which they are.
-fn fold_row(fold: &Fold, tree: &Entity<SidebarTree>, c: &Colors) -> AnyElement {
+fn fold_row(root: &Location, fold: &Fold, tree: &Entity<SidebarTree>, c: &Colors) -> AnyElement {
     let tree = tree.clone();
+    let root = root.clone();
     let words = strings::tree_fold(fold.count, fold.open);
-    item("tree-fold", false, c)
+    let id = SharedString::from(format!("tree-fold:{root}"));
+    item(ElementId::Name(id), false, c)
         .h(metrics::SIDEBAR_ITEM_HEIGHT)
         .pl(metrics::SIDEBAR_TREE_INDENT + metrics::SIDEBAR_ARROW_COLUMN)
         .child(
@@ -262,7 +288,7 @@ fn fold_row(fold: &Fold, tree: &Entity<SidebarTree>, c: &Colors) -> AnyElement {
                 .text_color(c.muted),
         )
         .tooltip(text_tooltip(fold.above().to_string()))
-        .on_click(move |_, _, cx| tree.update(cx, |tree, cx| tree.toggle_fold(cx)))
+        .on_click(move |_, _, cx| tree.update(cx, |tree, cx| tree.toggle_fold(&root, cx)))
         .into_any_element()
 }
 

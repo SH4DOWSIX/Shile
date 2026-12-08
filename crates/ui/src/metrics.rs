@@ -126,6 +126,8 @@ pub const ADDRESS_MIN_WIDTH: Rems = dp(150.);
 // ─── Sidebar
 /// Height of a sidebar item.
 pub const SIDEBAR_ITEM_HEIGHT: Rems = dp(30.);
+/// Space between the rows of the sidebar.
+pub const SIDEBAR_ROW_GAP: Rems = dp(1.);
 /// Height of a sidebar section's heading (it's clickable: it collapses the section).
 pub const SIDEBAR_HEADING_HEIGHT: Rems = dp(24.);
 /// Radius of a sidebar item's highlight.

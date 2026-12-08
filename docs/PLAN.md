@@ -1037,7 +1037,7 @@ to items, `shows_folder` for what needs a folder (pasting, new items), `shows_ho
 
 Pane widths, the folded tree, default views (2026-12-08): `core::pane_widths` (`PaneWidths`: the limits, and what a window has
 room for; setting `pane_widths`), `app::pane_widths` (`edge`: the strip that drags a pane's edge; `sidebar` / `preview`: the
-width to draw, always asked for there). `core::folder_tree::Fold` (which levels are folded, when it starts afresh), drawn by
+width to draw, always asked for there). `core::folder_tree::fold` (which levels are folded, when it starts afresh, what closes), drawn by
 `app::sidebar::tree::fold_row`. The default layout, picture size and grouping are in `settings_page::folder_view`.
 
 Filter buttons (Phase 5 task 4): in `app::explorer::search_panel` (`filter_row`: a row per
@@ -1785,6 +1785,7 @@ cannot change any file, so it is safe to use daily from the start.
 | 2026-12-08 | **Sidebar and preview pane can be dragged wider or narrower** (owner). Limits: sidebar 160–560, preview pane 220–800; double-click for the usual 220 / 290. One width for every window, remembered. The list keeps at least 400. Up to its usual width the preview pane leaves the list's columns whole; dragged wider, the list gives way and scrolls sideways. |
 | 2026-12-08 | **Default view in Settings** (owner). Files and folders ▸ Folders gains "Show folders as" (Details or Icons), "Picture size" and "Group folders by" beside "Sort folders by"; folders with their own view keep it. Columns isn't offered: it's a tab's mode, never a default (2026-12-05). |
 | 2026-12-08 | **Only the public repository from now on** (owner). `shile-private` is locked and kept to look back on. Pushing to the public one still needs the owner's word each time. |
+| 2026-12-08 | **The folder tree folds when opened with the arrows too** (owner: it was still messy; with "Open to the current folder" off it never folded). Replaces "folders opened with the arrows alone aren't folded" above. At most four levels show below a drive or below the "folders above" row. Claude's choices: each drive folds on its own; opening another part of a drive closes what was open deeper than that elsewhere on it; closing the folder the tree starts from goes back up; the sidebar scrolls along so the clicked row stays put where it can. |
 
 ## 11. Open questions for the owner
 
@@ -1798,7 +1799,7 @@ None at the moment.
 
 **Back returns to search results, and searching from Home: built 2026-12-08, waiting for the owner to try them** (§10, §5, DESIGN.md "Search"). All tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox (`APPDATA` pointed at a scratch folder): from Home with the index off (the card) and on; scrolled results, a folder opened, Back (same scroll, folder selected), a folder deleted meanwhile (gone from the results), Forward, the Back menu's line; a filter typed in the opened folder before Back; a Ctrl+F filter and a subfolder search come back to; New folder refused in Home's results; Escape; side by side. Not tried: Ctrl+V in Home's results (the same check as New folder's), "Open file location" then Back, a tag's filter, `content:` searches, light theme.
 
-**Folded tree, draggable pane widths, default view settings: built 2026-12-08, waiting for the owner to try them** (§10, §5). Tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox: a folder 11 levels deep (folded, unfolded, tooltips), both edges dragged, double-click on the sidebar's, the preview pane dragged past the columns, side by side with a wide sidebar, the new settings, Icons as the default with one folder kept on Details. Not tried: top / bottom split, another interface size, light theme, two windows, a Windows preview (PDF) while its pane is dragged.
+**Folded tree, draggable pane widths, default view settings: built 2026-12-08, waiting for the owner to try them** (§10, §5). The tree now folds with the arrows too, after the owner found it didn't; checked by script with "Open to the current folder" off, seven levels deep. Tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox: a folder 11 levels deep (folded, unfolded, tooltips), both edges dragged, double-click on the sidebar's, the preview pane dragged past the columns, side by side with a wide sidebar, the new settings, Icons as the default with one folder kept on Details. Not tried: top / bottom split, another interface size, light theme, two windows, a Windows preview (PDF) while its pane is dragged.
 
 **Next:** once the owner is happy, version 0.1.1 (its part is in `CHANGELOG.md`; the version in `Cargo.toml` isn't raised yet; publishing: §5, Updates, and Phase 7 task 8 "Later changes", only with the owner's word).
 
@@ -3539,3 +3540,4 @@ them at all.
   the sidebar and preview pane can be resized (`pane_widths`), and the default view is in Settings. Next: §12.
 - 2026-12-08 — Those three committed and pushed to the public repository (owner's word); the private one is locked, work goes on on
   the branch `public` (Phase 7 task 8, "Later changes"). Next: §12.
+- 2026-12-08 — The folder tree also folds for folders opened with the arrows (`core::folder_tree::fold`); pushed (owner's word). Next: §12.

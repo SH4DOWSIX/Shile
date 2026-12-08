@@ -223,7 +223,7 @@ pub fn render(
         .track_scroll(tree_state.scroll_handle())
         .px(dp(8.))
         .py(dp(10.))
-        .gap(dp(1.))
+        .gap(metrics::SIDEBAR_ROW_GAP)
         .children(items);
     v_flex()
         .flex_none()
@@ -331,6 +331,7 @@ fn drives(
             &root,
             tree_state.tree().arrow(&root, visibility),
             DRIVE_NAME_HEIGHT,
+            visibility,
             tree,
             c,
         );

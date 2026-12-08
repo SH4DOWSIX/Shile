@@ -295,11 +295,11 @@ fn deep_down_the_levels_in_between_are_folded() {
     );
     assert!(tree.fold(&loc("D:\\")).is_none(), "only on its own drive");
     // A click shows them all, another folds them again.
-    tree.toggle_fold();
+    tree.toggle_fold(&c);
     let rows = tree.rows(&c, &shown());
     assert_eq!(names(&rows)[..2], [(1, "a"), (2, "b")]);
     assert!(rows.iter().any(|r| r.depth == 7 && r.name == "g"));
-    tree.toggle_fold();
+    tree.toggle_fold(&c);
     assert_eq!(tree.rows(&c, &shown()).len(), 5);
     // Closing the drive hides everything.
     tree.toggle(&c);
@@ -313,17 +313,98 @@ fn the_fold_stays_put_while_moving_just_below_it() {
     let above = |tree: &FolderTree| tree.fold(&loc("C:\\")).map(|f| f.above().to_string());
     revealed(&mut tree, r"C:\a\b\c\d\e");
     assert_eq!(above(&tree).as_deref(), Some(r"C:\a\b"));
-    for nearby in [r"C:\a\b\c\d\e\f\g", r"C:\a\b\c\other"] {
+    for nearby in [r"C:\a\b\c\d\e\f", r"C:\a\b\c\other"] {
         revealed(&mut tree, nearby);
         assert_eq!(above(&tree).as_deref(), Some(r"C:\a\b"), "{nearby}");
     }
     // Too far below: it starts again from further down.
-    revealed(&mut tree, r"C:\a\b\c\d\e\f\g\h");
-    assert_eq!(above(&tree).as_deref(), Some(r"C:\a\b\c\d\e"));
+    revealed(&mut tree, r"C:\a\b\c\d\e\f\g");
+    assert_eq!(above(&tree).as_deref(), Some(r"C:\a\b\c\d"));
     // Back up above it, or nowhere: worked out afresh.
     revealed(&mut tree, r"C:\a\b\c");
     assert_eq!(above(&tree), None);
     revealed(&mut tree, r"C:\a\b\c\d\e");
     tree.forget_reveal();
     assert_eq!(above(&tree), None);
+}
+
+/// Opens `path` with its arrow; it holds `folders`.
+fn open_by_hand(tree: &mut FolderTree, path: &str, folders: &[&str]) {
+    if let Some(to_list) = tree.toggle(&loc(path)) {
+        tree.loaded(
+            &to_list,
+            Ok(folders.iter().copied().map(Entry::dir).collect()),
+        );
+    }
+}
+
+/// A tree opened with the arrows alone down to `C:\a\b\c\d\e\f`, each folder also holding "other".
+fn opened_by_hand() -> FolderTree {
+    let mut tree = FolderTree::new();
+    let mut path = String::from("C:\\");
+    for next in ["a", "b", "c", "d", "e", "f", "g"] {
+        open_by_hand(&mut tree, &path, &[next, "other"]);
+        let rows = tree.rows(&loc("C:\\"), &shown());
+        assert!(rows.iter().all(|r| r.depth <= 4), "{path}: {rows:?}");
+        assert!(rows.iter().any(|r| r.name == next), "{path}: what's in it");
+        path = format!("{}\\{next}", path.trim_end_matches('\\'));
+    }
+    tree
+}
+
+#[test]
+fn folders_opened_with_the_arrows_fold_too() {
+    let (mut tree, c) = (opened_by_hand(), loc("C:\\"));
+    assert_eq!(tree.fold(&c).map(|f| f.count), Some(4));
+    // Going elsewhere without the tree following changes nothing.
+    let rows = tree.rows(&c, &shown());
+    tree.forget_reveal();
+    assert_eq!(tree.rows(&c, &shown()), rows);
+    // Another drive has its own.
+    open_by_hand(&mut tree, "D:\\", &["games"]);
+    assert!(tree.fold(&loc("D:\\")).is_none());
+    assert_eq!(tree.rows(&c, &shown()), rows);
+}
+
+#[test]
+fn opening_another_part_closes_the_deep_one() {
+    let (mut tree, c) = (opened_by_hand(), loc("C:\\"));
+    tree.toggle_fold(&c);
+    open_by_hand(&mut tree, r"C:\a\b\other", &["x"]);
+    assert!(tree.fold(&c).is_none());
+    let rows = tree.rows(&c, &shown());
+    assert!(rows.iter().all(|r| r.depth <= 4), "{rows:?}");
+    assert!(tree.is_expanded(&loc(r"C:\a\b\c")), "not deep: stays open");
+    assert!(!tree.is_expanded(&loc(r"C:\a\b\c\d")));
+}
+
+#[test]
+fn closing_the_folder_the_tree_starts_from_goes_back_up() {
+    let (mut tree, c) = (opened_by_hand(), loc("C:\\"));
+    tree.toggle(&loc(r"C:\a\b\c\d\e"));
+    let fold = tree.fold(&c).unwrap();
+    assert_eq!((fold.count, fold.above()), (2, &loc(r"C:\a\b")));
+    assert_eq!(
+        names(&tree.rows(&c, &shown())),
+        [(1, "c"), (2, "d"), (3, "e"), (3, "other"), (2, "other")]
+    );
+    tree.toggle(&loc(r"C:\a\b\c"));
+    assert!(tree.fold(&c).is_none(), "everything fits again");
+    assert_eq!(tree.rows(&c, &shown()).len(), 6);
+    // Closing one of the levels above, while they show, ends the fold.
+    let mut tree = opened_by_hand();
+    tree.toggle_fold(&c);
+    tree.toggle(&loc(r"C:\a"));
+    assert!(tree.fold(&c).is_none());
+}
+
+#[test]
+fn rows_before_counts_the_fold_and_errors() {
+    let mut tree = opened_by_hand();
+    let at = |tree: &FolderTree, path: &str| tree.rows_before(&loc(path), &shown());
+    assert_eq!(at(&tree, r"C:\a\b\c\d\e"), Some(1));
+    assert_eq!(at(&tree, r"C:\a\b\c\d\e\f"), Some(2));
+    assert_eq!(at(&tree, r"C:\a"), None, "folded");
+    tree.loaded(&loc(r"C:\a\b\c\d\e\f"), Err(FsError::Other("no".into())));
+    assert_eq!(at(&tree, r"C:\a\b\c\d\e\other"), Some(4));
 }
