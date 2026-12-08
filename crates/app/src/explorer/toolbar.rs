@@ -4,8 +4,8 @@
 //! box, then the sort, view-options and preview-pane buttons. The view switcher joins it in
 //! Phase 4. In a split window the preview-pane button steps aside (the preview pane doesn't show
 //! while split); top / bottom, the filter box is narrower; side by side ([`folds`]), the file
-//! buttons fold into a "⋯" menu and the filter box into a button ([`compact_filter`]). On the Home page only the navigation buttons and the path field
-//! show: the rest acts on a folder. The Recycle Bin adds the filter box; a
+//! buttons fold into a "⋯" menu and the filter box into a button ([`compact_filter`]). On the Home page only the navigation buttons, the path field
+//! and the search box show: the rest acts on a folder. The Recycle Bin adds the filter box; a
 //! colour tag's items have everything but the view button.
 
 use gpui::{
@@ -30,9 +30,11 @@ pub fn render(view: &ExplorerView, cx: &mut Context<ExplorerView>) -> impl IntoE
     let c = *cx.colors();
     let history = view.history();
     let split = view.role().is_split();
-    let home = view.at_home();
     let folder = view.shows_folder();
-    let list = view.shows_list();
+    // Searching from the Home page, the list's buttons join in once the keyboard leaves the box:
+    // it would jump aside as the first letter is typed.
+    let typing = view.at_home() && view.filter_box().read(cx).is_focused();
+    let list = view.shows_list() && !typing;
     let folded = folds(view.role().mode);
     let filter_width = if split {
         metrics::SEARCH_WIDTH_SPLIT
@@ -90,10 +92,8 @@ pub fn render(view: &ExplorerView, cx: &mut Context<ExplorerView>) -> impl IntoE
                 .child(view.address_bar().clone()),
         )
         .child(action_buttons::render(view, cx))
-        .when(!home && folded, |this| {
-            this.child(compact_filter::render(view, cx))
-        })
-        .when(!home && !folded, |this| {
+        .when(folded, |this| this.child(compact_filter::render(view, cx)))
+        .when(!folded, |this| {
             this.child(
                 div()
                     .relative()

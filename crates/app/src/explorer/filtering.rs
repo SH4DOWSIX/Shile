@@ -78,6 +78,9 @@ impl ExplorerView {
             return;
         }
         match event {
+            // Already searched for: the box was emptied as a folder was left, and by the time
+            // that's reported holds the search come back to (see [`super::search_return`]).
+            FilterBoxEvent::Changed(text) if self.is_searched_for(text) => {}
             FilterBoxEvent::Changed(text) if self.search_reach().reaches_other_folders() => {
                 self.search_typed(text, cx);
             }

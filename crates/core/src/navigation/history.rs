@@ -1,19 +1,46 @@
 //! Back / forward / up for one tab, like a web browser's history. The places are folders and the
-//! Home page ([`Place`]).
+//! Home page ([`Place`]). Each keeps the search that was showing when it was left ([`LeftSearch`]).
 
+use super::left_search::LeftSearch;
 use super::place::Place;
 
 /// How many places back (and forward) are remembered.
 const LIMIT: usize = 100;
+/// How many places back (and forward) keep their search's results, which can be tens of thousands
+/// of items; further away, the search is run afresh.
+const KEEP_FOUND: usize = 5;
+
+/// A place in the history, with the search left there.
+#[derive(Clone, Debug)]
+pub struct Stop {
+    place: Place,
+    left: Option<Box<LeftSearch>>,
+}
+
+impl Stop {
+    fn new(place: Place) -> Self {
+        Self { place, left: None }
+    }
+
+    /// The place.
+    pub fn place(&self) -> &Place {
+        &self.place
+    }
+
+    /// The search (or filter) showing when it was left.
+    pub fn left(&self) -> Option<&LeftSearch> {
+        self.left.as_deref()
+    }
+}
 
 /// Where a view has been and where it is.
 #[derive(Clone, Debug)]
 pub struct History {
     /// Earlier locations, oldest first.
-    back: Vec<Place>,
-    current: Place,
+    back: Vec<Stop>,
+    current: Stop,
     /// Places gone back from, nearest last.
-    forward: Vec<Place>,
+    forward: Vec<Stop>,
 }
 
 impl History {
@@ -21,29 +48,61 @@ impl History {
     pub fn new(start: impl Into<Place>) -> Self {
         Self {
             back: Vec::new(),
-            current: start.into(),
+            current: Stop::new(start.into()),
             forward: Vec::new(),
         }
     }
 
     /// Where the view is now.
     pub fn current(&self) -> &Place {
-        &self.current
+        &self.current.place
+    }
+
+    /// Keeps `left` with the current place, which is about to be left.
+    pub fn leave(&mut self, left: Option<LeftSearch>) {
+        self.current.left = left.map(Box::new);
+    }
+
+    /// Takes the search that was left at the current place (just come back to), if there was one.
+    pub fn take_left(&mut self) -> Option<LeftSearch> {
+        self.current.left.take().map(|left| *left)
+    }
+
+    /// Lets go of every search's results, keeping what was typed (for a closed tab).
+    pub fn forget_found(&mut self) {
+        let stops = self.back.iter_mut().chain(&mut self.forward);
+        for left in stops.filter_map(|stop| stop.left.as_mut()) {
+            left.found = None;
+        }
+    }
+
+    /// Lets go of the results of searches left many places away.
+    fn trim_found(&mut self) {
+        for list in [&mut self.back, &mut self.forward] {
+            for stop in list.iter_mut().rev().skip(KEEP_FOUND) {
+                if let Some(left) = &mut stop.left {
+                    left.found = None;
+                }
+            }
+        }
     }
 
     /// Goes to `to`, like clicking a folder: it can be gone back from, and the forward list is
-    /// cleared. Returns `false` (and changes nothing) if `to` is already the current place.
+    /// cleared. Returns `false` (and changes nothing) if `to` is already the current place, unless
+    /// search results from other folders were showing there: then the place itself is a step on.
     pub fn navigate(&mut self, to: impl Into<Place>) -> bool {
         let to = to.into();
-        if to.same_place(&self.current) {
+        let searched = self.current.left().is_some_and(LeftSearch::is_search);
+        if to.same_place(&self.current.place) && !searched {
             return false;
         }
-        let from = std::mem::replace(&mut self.current, to);
+        let from = std::mem::replace(&mut self.current, Stop::new(to));
         self.back.push(from);
         if self.back.len() > LIMIT {
             self.back.remove(0);
         }
         self.forward.clear();
+        self.trim_found();
         true
     }
 
@@ -51,8 +110,8 @@ impl History {
     /// it (as Explorer does). `None` at a drive root, a computer (`\\server`) or the Home page; a
     /// share's root goes up to its computer.
     pub fn up(&mut self) -> Option<String> {
-        let parent = self.current.parent()?;
-        let left = self.current.name_in_parent()?;
+        let parent = self.current.place.parent()?;
+        let left = self.current.place.name_in_parent()?;
         self.navigate(parent);
         Some(left)
     }
@@ -77,7 +136,8 @@ impl History {
             let left = std::mem::replace(&mut self.current, previous);
             self.forward.push(left);
         }
-        Some(&self.current)
+        self.trim_found();
+        Some(&self.current.place)
     }
 
     /// Goes forward `steps` steps at once. `None` if there aren't that many.
@@ -90,7 +150,8 @@ impl History {
             let left = std::mem::replace(&mut self.current, next);
             self.back.push(left);
         }
-        Some(&self.current)
+        self.trim_found();
+        Some(&self.current.place)
     }
 
     /// Whether Back would do anything.
@@ -105,150 +166,20 @@ impl History {
 
     /// Whether Up would do anything.
     pub fn can_go_up(&self) -> bool {
-        self.current.parent().is_some()
+        self.current.place.parent().is_some()
     }
 
     /// The places Back leads to, nearest first (for the history list).
-    pub fn back_list(&self) -> impl Iterator<Item = &Place> {
+    pub fn back_list(&self) -> impl Iterator<Item = &Stop> {
         self.back.iter().rev()
     }
 
     /// The places Forward leads to, nearest first.
-    pub fn forward_list(&self) -> impl Iterator<Item = &Place> {
+    pub fn forward_list(&self) -> impl Iterator<Item = &Stop> {
         self.forward.iter().rev()
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::navigation::Location;
-
-    fn loc(path: &str) -> Location {
-        Location::parse_with(path, None, &|_| None).expect("valid path")
-    }
-
-    fn here(h: &History) -> String {
-        h.current().to_string()
-    }
-
-    #[test]
-    fn back_and_forward_like_a_browser() {
-        let mut h = History::new(loc(r"C:\"));
-        assert!(!h.can_go_back() && !h.can_go_forward());
-        assert!(h.navigate(loc(r"C:\Users")));
-        assert!(h.navigate(loc(r"C:\Users\me")));
-        assert_eq!(
-            h.back().map(ToString::to_string).as_deref(),
-            Some(r"C:\Users")
-        );
-        assert_eq!(h.back().map(ToString::to_string).as_deref(), Some(r"C:\"));
-        assert_eq!(h.back(), None);
-        assert_eq!(here(&h), r"C:\");
-        assert_eq!(
-            h.forward().map(ToString::to_string).as_deref(),
-            Some(r"C:\Users")
-        );
-        assert!(h.can_go_back() && h.can_go_forward());
-    }
-
-    #[test]
-    fn going_somewhere_new_clears_forward() {
-        let mut h = History::new(loc(r"C:\a"));
-        h.navigate(loc(r"C:\b"));
-        h.back();
-        assert!(h.can_go_forward());
-        h.navigate(loc(r"C:\c"));
-        assert!(!h.can_go_forward());
-        let back: Vec<String> = h.back_list().map(ToString::to_string).collect();
-        assert_eq!(back, [r"C:\a"]);
-    }
-
-    #[test]
-    fn the_same_folder_is_not_added_twice() {
-        let mut h = History::new(loc(r"C:\Users"));
-        assert!(!h.navigate(loc(r"c:\users\")));
-        assert!(!h.can_go_back());
-    }
-
-    #[test]
-    fn up_goes_to_the_parent_and_names_the_folder_left() {
-        let mut h = History::new(loc(r"C:\Users\me"));
-        assert_eq!(h.up().as_deref(), Some("me"));
-        assert_eq!(here(&h), r"C:\Users");
-        assert_eq!(h.up().as_deref(), Some("Users"));
-        assert_eq!(here(&h), r"C:\");
-        assert!(!h.can_go_up());
-        assert_eq!(h.up(), None);
-        // Up is a normal step: Back returns.
-        assert_eq!(
-            h.back().map(ToString::to_string).as_deref(),
-            Some(r"C:\Users")
-        );
-    }
-
-    #[test]
-    fn up_from_a_share_goes_to_its_computer_and_names_the_share() {
-        let mut h = History::new(loc(r"\\nas\media\films"));
-        assert_eq!(h.up().as_deref(), Some("films"));
-        assert_eq!(h.up().as_deref(), Some("media"));
-        assert_eq!(here(&h), r"\\nas");
-        assert!(!h.can_go_up());
-        assert_eq!(h.up(), None);
-    }
-
-    #[test]
-    fn jumping_several_steps_from_the_history_list() {
-        let mut h = History::new(loc(r"C:\1"));
-        for p in [r"C:\2", r"C:\3", r"C:\4"] {
-            h.navigate(loc(p));
-        }
-        let back: Vec<String> = h.back_list().map(ToString::to_string).collect();
-        assert_eq!(back, [r"C:\3", r"C:\2", r"C:\1"]);
-        assert_eq!(
-            h.go_back(2).map(ToString::to_string).as_deref(),
-            Some(r"C:\2")
-        );
-        let forward: Vec<String> = h.forward_list().map(ToString::to_string).collect();
-        assert_eq!(forward, [r"C:\3", r"C:\4"]);
-        assert_eq!(
-            h.go_forward(2).map(ToString::to_string).as_deref(),
-            Some(r"C:\4")
-        );
-        assert_eq!(h.go_back(9), None);
-        assert_eq!(h.go_back(0), None);
-        assert_eq!(here(&h), r"C:\4");
-    }
-
-    #[test]
-    fn home_is_a_stop_like_any_folder() {
-        let mut h = History::new(Place::Home);
-        assert!(!h.can_go_up());
-        assert_eq!(h.up(), None);
-        assert!(h.navigate(loc(r"C:\Users")));
-        assert!(h.can_go_up());
-        assert_eq!(h.back(), Some(&Place::Home));
-        assert!(!h.navigate(Place::Home), "already home");
-        assert_eq!(
-            h.forward().map(ToString::to_string).as_deref(),
-            Some(r"C:\Users")
-        );
-        assert!(h.navigate(Place::Home));
-        assert_eq!(here(&h), "Home");
-        let back: Vec<String> = h.back_list().map(ToString::to_string).collect();
-        assert_eq!(back, [r"C:\Users", "Home"]);
-    }
-
-    #[test]
-    fn history_is_capped() {
-        let mut h = History::new(loc(r"C:\start"));
-        for i in 0..250 {
-            h.navigate(loc(&format!(r"C:\f{i}")));
-        }
-        assert_eq!(h.back_list().count(), LIMIT);
-        assert_eq!(
-            h.back_list().last().map(ToString::to_string).as_deref(),
-            Some(r"C:\f149")
-        );
-    }
-}
+#[path = "history_tests.rs"]
+mod tests;

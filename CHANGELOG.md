@@ -4,6 +4,12 @@ One part for each version, newest first, written for the people who use Shile. S
 part in Settings ▸ About, and `installer/package.ps1` makes it the text of the version's GitHub page.
 Only `### headings`, `- points` (each on one line) and plain lines are shown.
 
+## 0.1.1
+
+### Search
+- Back and Forward return to your search results, just as you left them, or to a folder you had filtered
+- Search the whole PC straight from the Home page
+
 ## 0.1.0
 
 The first version of Shile, a fast, careful file manager for Windows 10 and 11. Here's what it can do.

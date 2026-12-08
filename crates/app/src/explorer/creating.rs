@@ -141,7 +141,7 @@ impl ExplorerView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.shown_tag().is_some() {
+        if !self.shows_folder() {
             file_ops::tell(
                 &Notice::plain(crate::strings::tags::NOT_A_FOLDER),
                 window,

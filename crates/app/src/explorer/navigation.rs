@@ -4,7 +4,8 @@
 
 use gpui::{App, Context, ScrollStrategy, Window};
 use shile_core::loader::{FolderContents, Status, Tagged};
-use shile_core::{Location, Place};
+use shile_core::sort::SortOrder;
+use shile_core::{History, Location, Place};
 
 use super::{ExplorerView, history_menu};
 use crate::folder_views;
@@ -23,7 +24,10 @@ pub fn visited(place: &Place, cx: &mut App) {
 impl ExplorerView {
     /// Goes to `to` (from the path field, a breadcrumb, opening a folder, or the Home page).
     pub fn navigate(&mut self, to: impl Into<Place>, window: &mut Window, cx: &mut Context<Self>) {
-        if self.history.navigate(to) {
+        if self
+            .step_history(|h| h.navigate(to).then_some(()))
+            .is_some()
+        {
             self.show_current(None, window, cx);
         } else {
             // Already there: refresh, as Explorer does.
@@ -40,18 +44,18 @@ impl ExplorerView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.history.navigate(folder);
+        self.step_history(|h| h.navigate(folder).then_some(()));
         self.show_current(Some(name), window, cx);
     }
 
     pub(super) fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.history.back().is_some() {
+        if self.step_history(|h| h.back().map(|_| ())).is_some() {
             self.show_current(None, window, cx);
         }
     }
 
     pub(super) fn go_forward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.history.forward().is_some() {
+        if self.step_history(|h| h.forward().map(|_| ())).is_some() {
             self.show_current(None, window, cx);
         }
     }
@@ -64,17 +68,20 @@ impl ExplorerView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let moved = match direction {
-            history_menu::Direction::Back => self.history.go_back(steps).is_some(),
-            history_menu::Direction::Forward => self.history.go_forward(steps).is_some(),
-        };
-        if moved {
+        let moved = self.step_history(|h| {
+            match direction {
+                history_menu::Direction::Back => h.go_back(steps),
+                history_menu::Direction::Forward => h.go_forward(steps),
+            }
+            .map(|_| ())
+        });
+        if moved.is_some() {
             self.show_current(None, window, cx);
         }
     }
 
     pub(super) fn go_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(left) = self.history.up() {
+        if let Some(left) = self.step_history(History::up) {
             self.show_current(Some(left), window, cx);
         }
     }
@@ -89,6 +96,7 @@ impl ExplorerView {
         }
         if self.at_home() {
             self.want_recent_files(true, cx);
+            self.search_again(true, cx);
             self.focus.focus(window, cx);
             return;
         }
@@ -131,9 +139,14 @@ impl ExplorerView {
         if !self.place().is_recycle_bin() {
             self.bin = None;
         }
+        // Come back to: the search it was left with returns (see [`super::search_return`]).
+        let left = self.history.take_left();
         let location = match self.history.current().clone() {
             Place::Home => {
                 self.show_home(window, cx);
+                if let Some(left) = left {
+                    self.return_to_search(left, window, cx);
+                }
                 return;
             }
             Place::RecycleBin => {
@@ -142,6 +155,9 @@ impl ExplorerView {
             }
             Place::Tagged(_) => {
                 self.show_tagged(window, cx);
+                if let Some(left) = left {
+                    self.return_to_search(left, window, cx);
+                }
                 return;
             }
             Place::Folder(location) => location,
@@ -165,6 +181,9 @@ impl ExplorerView {
         self.select_after_load = select;
         self.when_listed = None;
         self.reveal_row(0, ScrollStrategy::Top, cx);
+        if let Some(left) = left {
+            self.return_to_search(left, window, cx);
+        }
         // Archives aren't in the tree: the folder they're in is.
         let real_folder = crate::archives::outside(&location);
         self.tree
@@ -175,10 +194,17 @@ impl ExplorerView {
         cx.notify();
     }
 
-    /// Shows the Home page: whatever the list was doing stops (its contents stay, unseen, until
-    /// a folder is shown again), and the recent files are read again.
+    /// Shows the Home page: whatever the list was doing stops, and the recent files are read again.
     pub(super) fn show_home(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Results of a search from here carry full paths, so this is only what a folder-less place
+        // falls back on: somewhere ordinary, never the folder left behind (as for a tag's items).
+        self.folder = crate::pane::user_folder();
         self.stop_listing(window, cx);
+        // No job has generation 0.
+        self.contents = FolderContents::start(self.folder.path(), SortOrder::default(), 0);
+        self.reset_grouping(cx);
+        self.recompute_rows();
+        self.boxing = Default::default();
         self.want_recent_files(false, cx);
         cx.notify();
     }

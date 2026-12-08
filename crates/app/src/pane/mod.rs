@@ -161,7 +161,11 @@ impl Tab {
     /// What it takes to bring this tab back after it's closed.
     fn reopen(&self, cx: &App) -> Reopen {
         match &self.content {
-            Content::Folder(view) => Reopen::Folder(view.read(cx).history().clone()),
+            Content::Folder(view) => {
+                let mut history = view.read(cx).history().clone();
+                history.forget_found();
+                Reopen::Folder(history)
+            }
             Content::Settings(_) => Reopen::Settings,
         }
     }

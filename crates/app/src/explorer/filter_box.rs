@@ -138,6 +138,14 @@ impl FilterBox {
         });
     }
 
+    /// Puts `text` back in the box as the view comes back to a search: reports nothing, and leaves
+    /// the keyboard where it is.
+    pub fn put_back(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.input
+            .update(cx, |input, cx| input.set_value(text.to_owned(), window, cx));
+        cx.notify();
+    }
+
     /// Empties the box (another folder was opened, or Escape in the list). Reports the change.
     pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.input.read(cx).value().is_empty() {

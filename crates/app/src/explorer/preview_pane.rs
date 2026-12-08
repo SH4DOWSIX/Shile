@@ -158,11 +158,17 @@ pub fn render(
 /// Works out what to say about the view's selection (or its folder, or the tag shown).
 fn describe(view: &ExplorerView) -> Description {
     let location = view.folder();
-    let tag = view.shown_tag();
-    let place = match tag {
-        // Several items, from different folders.
-        Some(_) => Detail::text(strings::DETAIL_LOCATION, strings::place_name(view.place())),
-        None => Detail::mono(strings::DETAIL_LOCATION, location.to_string()),
+    // A tag's items, or a search's from the Home page: from different folders.
+    let no_folder = !view.shows_folder();
+    let name = if view.at_home() {
+        strings::search::REACH_WHOLE_PC.to_owned()
+    } else {
+        strings::place_name(view.place())
+    };
+    let place = if no_folder {
+        Detail::text(strings::DETAIL_LOCATION, name.clone())
+    } else {
+        Detail::mono(strings::DETAIL_LOCATION, location.to_string())
     };
     match details::subject(view.rows(), view.selection().rows()) {
         Subject::Item(entry) => {
@@ -181,9 +187,9 @@ fn describe(view: &ExplorerView) -> Description {
             kind: strings::folders_and_files(totals.folders, totals.files),
             details: files_size(totals).into_iter().chain([place]).collect(),
         },
-        Subject::Folder(totals) if tag.is_some() => Description {
+        Subject::Folder(totals) if no_folder => Description {
             picture: Picture::Count(format::count(totals.folders + totals.files)),
-            title: strings::place_name(view.place()),
+            title: name,
             kind: strings::folders_and_files(totals.folders, totals.files),
             details: files_size(totals).into_iter().collect(),
         },

@@ -24,7 +24,7 @@ use crate::{settings, shell, strings};
 pub fn render(view: &ExplorerView, cx: &App) -> impl IntoElement + use<> {
     let (left, free) = if let Some(bin) = view.bin_status(cx) {
         (bin, None)
-    } else if view.at_home() {
+    } else if view.shows_home_page() {
         (home_text(cx), None)
     } else {
         folder_text(view, cx)
@@ -117,7 +117,9 @@ fn folder_text(view: &ExplorerView, cx: &App) -> (String, Option<String>) {
     }
     // Searching subfolders: what was found where (see [`super::searching`]).
     if let Some(left) = view.search_status() {
-        return (with_selected(left, view), free());
+        // Searched from the Home page, no drive is the current one.
+        let free = view.shows_folder().then(free).flatten();
+        return (with_selected(left, view), free);
     }
     let contents = view.contents();
     // Counts are of the items that show; hidden ones are mentioned on their own.

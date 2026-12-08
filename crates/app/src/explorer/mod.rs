@@ -3,7 +3,8 @@
 //! Phase 2 task 8), which is a stop in the same Back / Forward history.
 //!
 //! It owns the navigation [`History`], the [`FolderContents`] being shown, the [`Selection`] and a
-//! background [`Loader`]. At Home nothing is listed or watched, and the list's keys do nothing.
+//! background [`Loader`]. At Home nothing is listed or watched, and the list's keys do nothing
+//! (until something is searched for there: the results show as a list).
 //! The pieces it draws live beside it:
 //!
 //! - [`toolbar`]: Back / Forward / Up, the [`address_bar`] and the [`filter_box`].
@@ -21,6 +22,8 @@
 //! - [`drive_left`]: goes Home when the folder's drive is ejected or pulled out.
 //! - [`filtering`]: the rows on screen when filtering, and type-ahead.
 //! - [`searching`]: searching the folder and its subfolders (Ctrl+Shift+F), results in the list.
+//! - [`search_reach`]: where the search box reaches, and its keys.
+//! - [`search_return`]: Back and Forward bringing a search back.
 //! - [`search_panel`]: the panel under the search box while it has the keyboard (where to search,
 //!   examples).
 //! - [`sorting`]: sorting by a column, and following each folder's remembered sort order
@@ -124,6 +127,8 @@ mod quick_look;
 mod renaming;
 mod search_highlights;
 mod search_panel;
+mod search_reach;
+mod search_return;
 mod searching;
 mod searching_inside;
 mod signing_in;
@@ -187,8 +192,8 @@ impl EventEmitter<ExplorerEvent> for ExplorerView {}
 /// One folder view (or the Home page).
 pub struct ExplorerView {
     history: History,
-    /// The folder the list belongs to: the current one, or at Home the last one shown (kept, not
-    /// shown). Everything about listing and watching works on this.
+    /// The folder the list belongs to: the current one, or away from a folder the user's own (a
+    /// stand-in, not shown). Everything about listing and watching works on this.
     folder: Location,
     contents: FolderContents,
     /// The rows on screen: the contents, or the part of them matching the filter (see
@@ -437,6 +442,7 @@ impl ExplorerView {
         };
         view.reset_grouping(cx);
         view.inline_reset(cx);
+        view.rest_reach(window, cx);
         if view.place().is_recycle_bin() {
             view.show_recycle_bin(window, cx);
         } else if view.shown_tag().is_some() {
@@ -472,7 +478,7 @@ impl ExplorerView {
         self.history.current().folder().is_some()
     }
 
-    /// The folder the list belongs to (at Home, the last one shown: see [`Self::folder`]'s field).
+    /// The folder the list belongs to (a stand-in away from a folder: see [`Self::folder`]'s field).
     pub(crate) fn folder(&self) -> &Location {
         &self.folder
     }
@@ -611,7 +617,7 @@ impl ExplorerView {
 impl Render for ExplorerView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = *cx.colors();
-        let home = self.at_home();
+        let home = self.shows_home_page();
         let show_preview =
             self.shows_list() && preview_pane::shows(self, window, cx) && !self.role().is_split();
         let view = v_flex()
@@ -646,6 +652,11 @@ impl Render for ExplorerView {
             .on_action(cx.listener(|v, _: &keymap::EditPath, w, cx| {
                 v.address.update(cx, |a, cx| a.start_editing(w, cx));
             }));
+        let view = if self.bin_page().is_none() {
+            search_reach::listen(view, cx)
+        } else {
+            view
+        };
         // The toolbar spans the side; in the first side, the sidebar sits beneath it, in the room
         // left at the left of the page (or list) and the status bar.
         let sidebar_room = self.role().sidebar_room(true);
@@ -705,15 +716,6 @@ impl Render for ExplorerView {
             if let Some(here) = v.place().folder().cloned() {
                 crate::favorites::toggle(&here, cx);
             }
-        }))
-        .on_action(cx.listener(|v, _: &keymap::FocusFilter, w, cx| {
-            v.choose_reach(shile_core::search::Reach::ThisFolder, w, cx);
-        }))
-        .on_action(cx.listener(|v, _: &keymap::SearchSubfolders, w, cx| {
-            v.choose_reach(shile_core::search::Reach::Subfolders, w, cx);
-        }))
-        .on_action(cx.listener(|v, _: &keymap::SearchWholePc, w, cx| {
-            v.choose_reach(shile_core::search::Reach::WholePc, w, cx);
         }))
         .on_action(cx.listener(|v, _: &keymap::ClearFilter, w, cx| {
             if !v.clear_filter(w, cx) {

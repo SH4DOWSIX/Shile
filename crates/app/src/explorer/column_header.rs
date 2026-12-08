@@ -71,11 +71,9 @@ impl ExplorerView {
 
     /// The folder's layout, with the Folder column while the rows come from several folders.
     fn settled_layout(&self, cx: &gpui::App) -> ColumnLayout {
-        let layout = match (self.shown_tag(), self.tagged_columns()) {
-            (Some(_), Some(layout)) => layout.clone(),
-            (Some(_), None) => ColumnLayout::default(),
-            (None, _) => folder_views::columns_for(&self.folder, cx),
-        };
+        let layout = self
+            .folderless_columns()
+            .unwrap_or_else(|| folder_views::columns_for(&self.folder, cx));
         if self.spans_folders() {
             layout.with_folder(self.search_folder_width())
         } else {
@@ -89,8 +87,8 @@ impl ExplorerView {
         if let Some(width) = folder_width {
             self.set_search_folder_width(width);
         }
-        // A tag's list belongs to no folder: its columns stay with the view.
-        if self.keep_tagged_columns(&layout) {
+        // A list that belongs to no folder: its columns stay with the view.
+        if self.keep_folderless_columns(&layout) {
             return;
         }
         if layout != folder_views::columns_for(&self.folder, cx) {

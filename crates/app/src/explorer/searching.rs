@@ -1,7 +1,7 @@
 //! Searching the folder shown and everything below it, or the whole PC (Phase 5 tasks 3 and 5c;
 //! DESIGN.md "Search").
 //!
-//! The search box has a *reach* ([`Reach`]): Ctrl+F is "This folder" (the filter as you type,
+//! The search box has a *reach* ([`Reach`], chosen in [`super::search_reach`]): Ctrl+F is "This folder" (the filter as you type,
 //! [`super::filtering`]), Ctrl+Shift+F is "Subfolders", F3 is "Whole PC". With Subfolders, what's
 //! typed is searched for, a moment after typing stops, on a helper thread at background priority:
 //! from the whole-PC index when it covers the folder and matches its drive
@@ -27,7 +27,12 @@
 //! With `content:` words the files that fit are read for them ([`super::searching_inside`]).
 //!
 //! Escape in the list (or on an empty box) ends the search and goes back to "This folder", as
-//! does showing another folder.
+//! does showing another folder; coming back with Back or Forward brings the search back
+//! ([`super::search_return`]).
+//!
+//! The Home page has the box too (owner, 2026-12-08): there's no folder to search there, so it
+//! always reaches the whole PC, and the results show in place of the page while something is
+//! typed. They're like a tag's items: no folder to paste or make anything in.
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -45,7 +50,7 @@ use shile_core::grouping::Arrangement;
 use shile_core::search::index::{LiveIndex, answer};
 use shile_core::search::inside::Seen;
 use shile_core::search::walk::{self, Job, Snapshot};
-use shile_core::search::{Highlighter, Query, Reach, ResultOrder, order};
+use shile_core::search::{Highlighter, OpenedMost, Query, Reach, ResultOrder, order};
 use shile_core::sort::{SortKey, SortOrder};
 
 use super::ExplorerView;
@@ -65,7 +70,7 @@ const FOLDER_TEXT_MAX: usize = 60;
 pub(super) struct Search {
     pub(super) reach: Reach,
     /// The box's text while reaching beyond this folder.
-    text: String,
+    pub(super) text: String,
     /// `text`, read.
     pub(super) query: Option<Arc<Query>>,
     /// Finds the typed letters in result names, to draw them highlighted (kept with `query`;
@@ -76,9 +81,12 @@ pub(super) struct Search {
     /// Stops the walk running now.
     stop: Arc<AtomicBool>,
     /// The order the walk sorts its snapshots in (changed while it runs when the user sorts).
-    order: Arc<Mutex<ResultOrder>>,
+    pub(super) order: Arc<Mutex<ResultOrder>>,
     /// An order the user chose for the results (a heading, the sort menu), if any.
-    own_order: Option<SortOrder>,
+    pub(super) own_order: Option<SortOrder>,
+    /// Come back to: what was put first when the search was left, so the result opened meanwhile
+    /// stays where it was. `None` for any other search.
+    pub(super) first_as_left: Option<Option<Arc<OpenedMost>>>,
     /// What's shown: the newest snapshot taken.
     pub(super) shown: Option<Snapshot>,
     /// The running walk is a re-run: its snapshots are only taken once it's done.
@@ -87,7 +95,7 @@ pub(super) struct Search {
     pub(super) seen: Arc<Seen>,
     /// Whether "Similar results" is open: `None` until the user clicks it (then it's open only
     /// when nothing matches as typed).
-    similar_open: Option<bool>,
+    pub(super) similar_open: Option<bool>,
     /// The Folder column's width (design pixels), kept for the view's life.
     folder_width: f32,
     /// Starts the search once typing settles.
@@ -166,6 +174,7 @@ pub(super) fn connect(cx: &mut Context<ExplorerView>) -> (Search, Task<()>) {
         stop: Arc::new(AtomicBool::new(false)),
         order: Arc::new(Mutex::new(ResultOrder::default())),
         own_order: None,
+        first_as_left: None,
         shown: None,
         quiet: false,
         seen: Arc::default(),
@@ -201,16 +210,22 @@ fn sorted(entries: &Arc<[Entry]>, order: SortOrder) -> Arc<[Entry]> {
 }
 
 impl ExplorerView {
-    /// Where the search box reaches now.
-    pub(crate) fn search_reach(&self) -> Reach {
-        self.search.reach
-    }
-
     /// Whether search results show in place of the folder's items: a reach beyond this folder,
-    /// with something typed (or Whole PC while the index is off: its card shows).
+    /// with something typed (or Whole PC while the index is off: its card shows; on the Home page
+    /// only once something is typed, since the box always reaches the whole PC there).
     pub(crate) fn searching(&self) -> bool {
         self.search.reach.reaches_other_folders()
-            && (!self.search.text.trim().is_empty() || self.whole_pc_off())
+            && (!self.search.text.trim().is_empty() || (self.whole_pc_off() && !self.at_home()))
+    }
+
+    /// Whether the Home page itself shows, not the results of a search from there.
+    pub(crate) fn shows_home_page(&self) -> bool {
+        self.at_home() && !self.searching()
+    }
+
+    /// Whether `typed` is what's being searched for already.
+    pub(super) fn is_searched_for(&self, typed: &str) -> bool {
+        self.search.reach.reaches_other_folders() && self.search.text == typed
     }
 
     /// Whether Whole PC is chosen while the index is off (the list shows a card offering to
@@ -243,12 +258,13 @@ impl ExplorerView {
         cx: &Context<Self>,
     ) -> ResultOrder {
         let opened_first = self.search.own_order.is_none() && !query.lists_newest_first();
+        let first = || match &self.search.first_as_left {
+            Some(first) => first.clone(),
+            None => crate::opened::most(root, cx).map(Arc::new),
+        };
         ResultOrder {
             sort: self.list_order(),
-            first: opened_first
-                .then(|| crate::opened::most(root, cx))
-                .flatten()
-                .map(Arc::new),
+            first: opened_first.then(first).flatten(),
         }
     }
 
@@ -262,49 +278,12 @@ impl ExplorerView {
         self.search.folder_width = width;
     }
 
-    /// Ctrl+F / Ctrl+Shift+F: the box reaches `reach`, gets the keyboard, and what's typed is
-    /// filtered or searched for there.
-    pub(super) fn choose_reach(
-        &mut self,
-        reach: Reach,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        // A tag's items are only filtered.
-        let reach = if self.shown_tag().is_some() {
-            Reach::ThisFolder
-        } else {
-            reach
-        };
-        self.filter_box.update(cx, |b, cx| {
-            b.set_reach(reach, window, cx);
-            b.focus(window, cx);
-        });
-        if reach == self.search.reach || !self.shows_folder() {
-            return;
-        }
-        let typed = self.filter_box.read(cx).text(cx);
-        self.search.reach = reach;
-        self.search.own_order = None;
-        self.search.similar_open = None;
-        if reach.reaches_other_folders() {
-            // The filter gives way to the search.
-            self.set_filter("", cx);
-            self.search_typed(&typed, cx);
-        } else {
-            self.stop_search();
-            self.search.text.clear();
-            self.refresh_search_rows(cx);
-            self.set_filter(&typed, cx);
-        }
-        cx.notify();
-    }
-
     /// The box's text changed while it reaches beyond this folder: search for it once typing
     /// settles (blank: the folder's items come back).
     pub(super) fn search_typed(&mut self, typed: &str, cx: &mut Context<Self>) {
         let was_searching = self.searching();
         self.search.text = typed.to_owned();
+        self.search.first_as_left = None;
         if typed.trim().is_empty() {
             self.stop_search();
             self.set_query(None);
@@ -326,19 +305,17 @@ impl ExplorerView {
         }));
     }
 
-    /// Ends any search and goes back to "This folder" (Escape, another folder shown).
+    /// Ends any search and goes back to "This folder" (Escape, another folder shown), or on the
+    /// Home page to the whole PC.
     pub(super) fn reset_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let was_searching = self.searching();
         self.stop_search();
         self.search.text.clear();
         self.set_query(None);
         self.search.own_order = None;
+        self.search.first_as_left = None;
         self.search.similar_open = None;
-        if self.search.reach != Reach::ThisFolder {
-            self.search.reach = Reach::ThisFolder;
-            self.filter_box
-                .update(cx, |b, cx| b.set_reach(Reach::ThisFolder, window, cx));
-        }
+        self.rest_reach(window, cx);
         if was_searching {
             self.refresh_search_rows(cx);
         }
@@ -445,7 +422,7 @@ impl ExplorerView {
     }
 
     /// Stops the walk running now (its snapshots will be dropped) and forgets what was found.
-    fn stop_search(&mut self) {
+    pub(super) fn stop_search(&mut self) {
         self.search.stop.store(true, Ordering::Relaxed);
         self.search.generation += 1;
         self.search.start_timer = None;
@@ -454,8 +431,8 @@ impl ExplorerView {
     }
 
     /// Starts a walk for the box's text (`quiet`: a re-run, see [`Search::quiet`]).
-    fn start_search(&mut self, quiet: bool, cx: &mut Context<Self>) {
-        if !self.searching() || !self.shows_folder() {
+    pub(super) fn start_search(&mut self, quiet: bool, cx: &mut Context<Self>) {
+        if !self.searching() || !self.can_search() {
             return;
         }
         let kept = self.search.shown.take();
@@ -618,7 +595,7 @@ impl ExplorerView {
     }
 
     /// Works out the rows again from the results, keeping the selection on the same items.
-    fn refresh_search_rows(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn refresh_search_rows(&mut self, cx: &mut Context<Self>) {
         let before = self.recompute_rows();
         self.selection.remap(&before, &self.rows);
         cx.notify();

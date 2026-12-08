@@ -33,10 +33,10 @@ use crate::{keymap, shortcut_list};
 
 /// The panel for `view`'s search box, to put inside the box's slot (which must be `relative`):
 /// a point at the slot's bottom-right corner that the panel hangs from. `None` while the box
-/// doesn't have the keyboard, or isn't searching a folder (the Recycle Bin, Home).
+/// doesn't have the keyboard, or only filters (the Recycle Bin, a tag's items).
 pub fn layer(view: &ExplorerView, cx: &mut Context<ExplorerView>) -> Option<AnyElement> {
     let open =
-        view.filter_box().read(cx).is_focused() && view.shows_folder() && view.bin_page().is_none();
+        view.filter_box().read(cx).is_focused() && view.can_search() && view.bin_page().is_none();
     if !open {
         return None;
     }
@@ -139,7 +139,8 @@ fn panel(view: &ExplorerView, cx: &mut Context<ExplorerView>) -> AnyElement {
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
         .child(menu_heading(text::PANEL_SEARCH_IN, cx))
-        .children(rows)
+        // From the Home page there's no folder to search, only the whole PC.
+        .children(rows.into_iter().skip(if view.at_home() { 2 } else { 0 }))
         .child(div().my(dp(6.)).h_px().bg(c.border))
         .child(menu_heading(text::PANEL_FILTERS, cx))
         .children(filters)

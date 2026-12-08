@@ -61,9 +61,10 @@ impl ExplorerView {
         self.place().tag()
     }
 
-    /// Whether the list of files shows: a folder's, or a tag's items.
+    /// Whether the list of files shows: a folder's, a tag's items, or what a search from the Home
+    /// page found.
     pub(crate) fn shows_list(&self) -> bool {
-        self.shows_folder() || self.shown_tag().is_some()
+        self.shows_folder() || self.shown_tag().is_some() || (self.at_home() && self.searching())
     }
 
     /// Whether the rows come from several folders (search results, a tag's items), so each says
@@ -232,15 +233,15 @@ impl ExplorerView {
         true
     }
 
-    /// The columns chosen while a tag shows, if any were.
-    pub(super) fn tagged_columns(&self) -> Option<&ColumnLayout> {
-        self.shown_tag()?;
-        self.tagged.columns.as_ref()
+    /// The columns of a list that belongs to no folder (a tag's, a search from the Home page): as
+    /// chosen there, or the usual ones. `None` while a folder shows.
+    pub(super) fn folderless_columns(&self) -> Option<ColumnLayout> {
+        (!self.shows_folder()).then(|| self.tagged.columns.clone().unwrap_or_default())
     }
 
-    /// Keeps `layout` for the tags' lists. Returns `false` if none shows.
-    pub(super) fn keep_tagged_columns(&mut self, layout: &ColumnLayout) -> bool {
-        let shows = self.shown_tag().is_some();
+    /// Keeps `layout` for the lists that belong to no folder. Returns `false` while a folder shows.
+    pub(super) fn keep_folderless_columns(&mut self, layout: &ColumnLayout) -> bool {
+        let shows = !self.shows_folder();
         if shows {
             self.tagged.columns = Some(layout.clone());
         }

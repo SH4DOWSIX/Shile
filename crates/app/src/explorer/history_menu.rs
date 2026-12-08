@@ -4,7 +4,7 @@
 
 use gpui::{App, ClickEvent, Entity, Window};
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
-use shile_core::Place;
+use shile_core::navigation::Stop;
 
 use super::ExplorerView;
 use crate::strings;
@@ -46,7 +46,12 @@ pub fn build(
         })
 }
 
-/// How a place is named in the menu: the folder's name, "Home" or "Recycle Bin".
-fn label(place: &Place) -> String {
-    strings::place_name(place)
+/// How a stop is named in the menu: the folder's name, "Home" or "Recycle Bin", or the search left
+/// there.
+fn label(stop: &Stop) -> String {
+    let place = strings::place_name(stop.place());
+    match stop.left().filter(|left| left.is_search()) {
+        Some(left) => strings::search::left_search(&left.text, left.reach, &place),
+        None => place,
+    }
 }

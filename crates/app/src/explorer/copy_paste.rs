@@ -98,8 +98,8 @@ impl ExplorerView {
         }
         let items = self.selected_entries();
         let paths = if items.is_empty() {
-            // A tag's items have no folder of their own.
-            if self.shown_tag().is_some() {
+            // A tag's items, or a search's from the Home page, have no folder of their own.
+            if !self.shows_folder() {
                 return;
             }
             vec![self.folder.path()]
@@ -111,7 +111,7 @@ impl ExplorerView {
 
     /// Ctrl+V: reads the clipboard (on a helper thread), then pastes what's on it here.
     pub(super) fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.shown_tag().is_some() {
+        if !self.shows_folder() {
             file_ops::tell(
                 &Notice::plain(crate::strings::tags::NOT_A_FOLDER),
                 window,

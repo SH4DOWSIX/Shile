@@ -50,8 +50,9 @@ impl Shown {
     /// What `view` gets as things stand.
     fn in_view(view: &ExplorerView) -> Self {
         let selected = view.selection.count();
-        // A tag's items can be acted on, but there's no folder to paste or make one in.
-        let usable = view.shows_folder() || (view.shown_tag().is_some() && selected > 0);
+        // A tag's items (or those found from the Home page) can be acted on, but there's no folder
+        // to paste or make one in.
+        let usable = view.shows_folder() || (view.shows_list() && selected > 0);
         Self::of(
             usable,
             view.folder.is_server() || view.in_archive(),

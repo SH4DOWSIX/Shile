@@ -46,7 +46,7 @@ impl ExplorerView {
             Then::NewFolder => None,
         };
         // Shown afresh even if it's the folder already shown, so the listing comes in again.
-        self.history.navigate(folder);
+        self.step_history(|h| h.navigate(folder).then_some(()));
         self.show_current(select, window, cx);
         let (send, listed) = oneshot::channel();
         self.when_listed = Some(send);

@@ -2,8 +2,8 @@
 //! "Similar results" row, and what the list and status bar say about a search.
 
 use shile_core::format;
-use shile_core::search::FilterGroup;
 use shile_core::search::inside::Inside;
+use shile_core::search::{FilterGroup, Reach};
 
 /// The tag in the box naming where it searches.
 pub const TAG_THIS_FOLDER: &str = "This folder";
@@ -27,6 +27,24 @@ pub fn reach_subfolders(folder: &str) -> String {
 }
 pub const REACH_SUBFOLDERS_LINE: &str = "Every folder below, searched as you type";
 pub const REACH_WHOLE_PC: &str = "Whole PC";
+
+/// The most characters of a search shown in the Back and Forward menus.
+const LEFT_SEARCH_MAX: usize = 40;
+
+/// A search in the Back and Forward menus: "Search: “garden” in Whole PC", or in the folder
+/// `place`.
+pub fn left_search(typed: &str, reach: Reach, place: &str) -> String {
+    let typed = typed.trim();
+    let mut shown: String = typed.chars().take(LEFT_SEARCH_MAX).collect();
+    if typed.chars().count() > LEFT_SEARCH_MAX {
+        shown.push('\u{2026}');
+    }
+    let reached = match reach {
+        Reach::WholePc => REACH_WHOLE_PC,
+        Reach::Subfolders | Reach::ThisFolder => place,
+    };
+    format!("Search: \u{201c}{shown}\u{201d} in {reached}")
+}
 
 /// What the index is doing, for the panel's Whole PC line and Settings ▸ Search.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -293,6 +311,20 @@ pub fn status_whole_pc(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_search_left_behind_names_its_words_and_where() {
+        assert_eq!(
+            left_search("garden ", Reach::WholePc, "Documents"),
+            "Search: \u{201c}garden\u{201d} in Whole PC"
+        );
+        assert_eq!(
+            left_search("garden", Reach::Subfolders, "Documents"),
+            "Search: \u{201c}garden\u{201d} in Documents"
+        );
+        let long = left_search(&"x".repeat(80), Reach::WholePc, "");
+        assert!(long.contains(&format!("{}\u{2026}\u{201d}", "x".repeat(40))));
+    }
 
     #[test]
     fn status_says_what_was_searched() {
