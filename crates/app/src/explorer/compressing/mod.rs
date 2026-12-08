@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui::{
-    App, AppContext as _, Context, Entity, ParentElement as _, Pixels, Size, Styled as _,
+    App, AppContext as _, AsyncApp, Context, Entity, ParentElement as _, Pixels, Size, Styled as _,
     Subscription, UniformListScrollHandle, WeakEntity, Window, px,
 };
 use gpui_component::WindowExt as _;
@@ -141,6 +141,11 @@ impl ExplorerView {
             // Gone only if the app is closing.
             let Ok(performed) = result.await else { return };
             let went = went.lock().take();
+            // In case nobody is left to hear it here.
+            let said = match &went {
+                Some(Err(why)) => notice(why),
+                _ => None,
+            };
             let heard = view.update_in(cx, |v, window, cx| match went {
                 Some(Err(why)) => {
                     if let Some(notice) = notice(&why) {
@@ -151,8 +156,10 @@ impl ExplorerView {
                 // It never started.
                 None => v.compressed(&performed, 0, window, cx),
             });
-            if heard.is_err() {
-                log::debug!("an archive was made after its view closed");
+            if heard.is_err()
+                && let Some(said) = said
+            {
+                AsyncApp::update(cx, |cx| file_ops::tell_anywhere(&said, cx));
             }
         })
         .detach();

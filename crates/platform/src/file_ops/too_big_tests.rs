@@ -14,8 +14,14 @@ use std::process::Command;
 use shile_core::FsError;
 use shile_core::file_ops::{Change, Outcome, Report, Request, plan, quiet, run};
 
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WINDOW_STYLE,
+};
+use windows::core::w;
+
 use super::ShellWriter;
 use crate::WindowsFs;
+use crate::window_frame::WindowId;
 
 /// Each hollow file's size: one is more than the Bin's limit on a 1 TB drive (about 49 GB).
 const BIG: u64 = 80 << 30;
@@ -111,4 +117,40 @@ fn no_leaves_the_folder_untouched() {
     assert!(folder.join("one.bin").exists());
     assert!(folder.join("sub").join("two.bin").exists());
     assert!(report.record.changes.is_empty());
+}
+
+/// The window that asked for the delete closed before Windows could ask (Shile keeps running in
+/// the background). Windows must ask all the same: nothing goes for good without a yes (S1).
+#[test]
+#[ignore = "Windows asks: answer No"]
+fn no_when_the_window_has_gone_leaves_the_file() {
+    let dir = sandbox();
+    let file = dir.path().join("big.bin");
+    hollow(&file);
+    // SAFETY: a plain hidden window of Windows' own class, made and destroyed on this thread.
+    let gone = unsafe {
+        let window = CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            w!("STATIC"),
+            w!(""),
+            WINDOW_STYLE(0),
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            None,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        DestroyWindow(window).unwrap_or_else(|e| panic!("{e}"));
+        WindowId(window.0 as isize)
+    };
+    let items = vec![file.clone()];
+    let plan = plan(&Request::Recycle { items }, &WindowsFs).unwrap_or_else(|e| panic!("{e}"));
+    let writer = ShellWriter { owner: Some(gone) };
+    let report = run(&plan, &WindowsFs, &writer, &quiet());
+    assert!(file.exists(), "{:?}", report.outcomes);
+    assert_eq!(report.outcomes, [Outcome::NotStarted]);
 }

@@ -52,6 +52,12 @@ pub fn init(loaded: Loaded<Session>, cx: &mut App) {
     kept_file::init(loaded, cx);
 }
 
+/// The windows open again as at a start: what's remembered now is what was remembered then.
+pub fn start_again(cx: &mut App) {
+    let now = kept_file::current::<Session>(cx).clone();
+    cx.set_global(AtStart(now));
+}
+
 fn at_start(cx: &App) -> &Session {
     &cx.global::<AtStart>().0
 }

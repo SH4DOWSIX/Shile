@@ -25,6 +25,7 @@
 
 pub mod action_buttons;
 pub mod archives;
+pub mod background;
 pub mod batch_rename;
 pub mod checking;
 pub mod clashes;

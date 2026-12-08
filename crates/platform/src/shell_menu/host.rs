@@ -33,10 +33,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{Interface as _, w};
 
-use super::dark;
 use super::keep_alive::{Lifetime, Linger};
 use super::menu::{Menu, Picked};
 use super::paint;
+use crate::menu_colours::{self, MenuColours};
 
 /// The timer that checks whether a used helper may quit.
 const LINGER_TIMER: usize = 1;
@@ -95,7 +95,12 @@ fn serve(fonts: &[&[u8]]) -> Result<(), String> {
         return Ok(());
     }
     let request: MenuRequest = decode(&line).map_err(|e| format!("unreadable request: {e}"))?;
-    dark::follow(request.dark, window);
+    let colours = if request.dark {
+        MenuColours::Dark
+    } else {
+        MenuColours::Light
+    };
+    menu_colours::follow(colours, window);
     let menu = Menu::make(&request)?;
     if let Some(verb) = &request.run {
         run_at_once(&menu, verb, &request, window, &lifetime);

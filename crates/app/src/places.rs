@@ -128,6 +128,11 @@ impl Places {
                 let read_at = Instant::now();
                 loop {
                     cx.background_executor().timer(LETTERS_EVERY).await;
+                    if crate::background::until_window(cx).await {
+                        // Read all of it again at once: drives may have come and gone.
+                        wait = AGAIN_AFTER_CHANGE;
+                        break;
+                    }
                     let now = cx
                         .background_executor()
                         .spawn(async { drives::letters() })

@@ -14,7 +14,8 @@
 //!
 //! When a window closes while others stay open, its workspace is put away if it has a name the
 //! user gave, or forgotten if not. Closing the last window quits Shile (GPUI's rule on Windows),
-//! and every window open then comes back next time.
+//! and every window open then comes back next time. With "Keep running in the background" on, Shile
+//! stays instead ([`crate::background`]), and [`come_back`] opens the windows as a start would.
 //!
 //! A window is told through its shell when its workspace is deleted elsewhere (the settings page
 //! of another window): it shows the replacement, or closes if every other workspace is in a
@@ -32,7 +33,7 @@ use shile_platform::window_frame;
 
 use crate::pane::tab_moves::MovedTab;
 use crate::shell::{Opening, Shell};
-use crate::{explorer, kept_file, session, settings, strings, workspaces};
+use crate::{background, explorer, kept_file, session, settings, strings, workspaces};
 
 /// How far a new window sits from the one it came from, across and down.
 const CASCADE: f32 = 32.;
@@ -89,9 +90,12 @@ pub fn init(cx: &mut App) {
             }
             !this
         });
-        // GPUI forgets the window before telling, so no windows left means Shile is quitting.
+        // GPUI forgets the window before telling, so with no windows left Shile quits, or stays
+        // without one. Either way the last one comes back next time.
         let last = cx.windows().is_empty();
-        if last {
+        if last && background::is_on(cx) {
+            background::last_window_closed(cx);
+        } else if last {
             shile_platform::single_instance::stop_listening();
         }
         if let Some(id) = gone.filter(|&id| id != 0) {
@@ -104,14 +108,35 @@ pub fn init(cx: &mut App) {
 /// Opens the windows that were open when Shile last closed (the one last in front opens last, so
 /// it's on top). Quits if none could open.
 pub fn open_at_start(cx: &mut App) {
+    if !open_remembered(cx) {
+        cx.quit();
+    }
+}
+
+/// The window used last, brought to the front. With none open (Shile runs in the background), the
+/// windows open first, as they would if Shile were started. `None` if there's no window to be had.
+pub fn come_back(cx: &mut App) -> Option<ShileWindow> {
+    if cx.windows().is_empty() {
+        if !background::is_on(cx) {
+            // Shile is quitting.
+            return None;
+        }
+        session::start_again(cx);
+        open_remembered(cx);
+    }
+    let front = front(cx)?;
+    activate(&front, cx);
+    Some(front)
+}
+
+/// Opens the windows the session remembers. `false` if none could open.
+fn open_remembered(cx: &mut App) -> bool {
     let mut opened = false;
     for id in session::open_at_start(cx) {
         let bounds = session::window_bounds(id, cx);
         opened |= open(id, bounds, Opening::Start, cx);
     }
-    if !opened {
-        cx.quit();
-    }
+    opened
 }
 
 /// Ctrl+N: a new window with a new workspace, a little below and to the right of `from`, the
@@ -202,6 +227,7 @@ pub fn open_with_tab(moved: MovedTab, bounds: WindowBounds, cx: &mut App) -> boo
 
 /// Opens a window showing the workspace numbered `id`. `false` if Windows refused.
 fn open(id: WorkspaceId, bounds: WindowBounds, opening: Opening, cx: &mut App) -> bool {
+    background::window_opening(cx);
     let options = WindowOptions {
         window_bounds: Some(bounds),
         titlebar: Some(TitlebarOptions {
@@ -233,6 +259,9 @@ fn open(id: WorkspaceId, bounds: WindowBounds, opening: Opening, cx: &mut App) -
         Ok(_) => true,
         Err(e) => {
             log::error!("could not open a window: {e:#}");
+            if cx.windows().is_empty() && background::is_on(cx) {
+                background::last_window_closed(cx);
+            }
             false
         }
     }

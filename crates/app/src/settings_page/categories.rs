@@ -20,6 +20,7 @@ use super::controls::{Choice, switch, switch_by};
 use super::item::{Group, Item, Reset};
 use super::picture::Subject;
 use super::{accent_picker, tab_fill_slider, tab_style_tiles, theme_tiles};
+use crate::strings::background as background_text;
 use crate::strings::replace_explorer as replace_text;
 use crate::{keymap, replace_explorer, settings, strings};
 
@@ -279,6 +280,14 @@ fn start_up(_: &Window, _: &App) -> Vec<Group> {
     )
     .about(replace_text::SETTING_ABOUT)
     .keywords(&replace_text::SETTING_KEYWORDS);
+    let keep_running = switch(
+        background_text::SETTING,
+        |s| s.keep_running,
+        |s, on| s.keep_running = on,
+        false,
+    )
+    .about(background_text::SETTING_ABOUT)
+    .keywords(&background_text::SETTING_KEYWORDS);
     vec![
         Group::new(
             strings::SETTINGS_WHEN_OPENING,
@@ -292,5 +301,6 @@ fn start_up(_: &Window, _: &App) -> Vec<Group> {
             ],
         ),
         Group::new(strings::SETTINGS_FROM_OUTSIDE, vec![replace, open_outside]),
+        Group::new(background_text::GROUP, vec![keep_running]),
     ]
 }

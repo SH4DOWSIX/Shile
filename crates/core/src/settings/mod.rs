@@ -151,6 +151,12 @@ pub struct Settings {
     /// Compare every copy with its original once it's made (`crate::file_ops::verify`).
     #[serde(deserialize_with = "lenient")]
     pub check_copies: bool,
+    /// Closing the last window leaves Shile running, with an icon by the clock.
+    #[serde(deserialize_with = "lenient")]
+    pub keep_running: bool,
+    /// The user was told, the first time, that Shile was still running.
+    #[serde(deserialize_with = "lenient")]
+    pub told_still_running: bool,
     /// The keyboard shortcuts the user changed (`crate::shortcuts`).
     #[serde(deserialize_with = "lenient")]
     pub shortcuts: CustomKeys,
@@ -199,6 +205,8 @@ impl Default for Settings {
             search_index: IndexChoice::default(),
             forget_opened: false,
             check_copies: false,
+            keep_running: false,
+            told_still_running: false,
             shortcuts: CustomKeys::default(),
             pane_widths: PaneWidths::default(),
             unknown: serde_json::Map::new(),

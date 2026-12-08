@@ -99,6 +99,7 @@ impl NetworkPlaces {
                     break;
                 }
                 cx.background_executor().timer(REFRESH_EVERY).await;
+                crate::background::until_window(cx).await;
             }
         })
         .detach();

@@ -31,6 +31,7 @@ use windows::Win32::UI::Shell::{
     FOF_RENAMEONCOLLISION, FOF_SILENT, FOF_WANTNUKEWARNING, FOFX_RECYCLEONDELETE, FileOperation,
     IFileOperation, IShellItem, SHCreateItemFromParsingName,
 };
+use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 use windows::core::PCWSTR;
 
 use super::recycle_bin::BinItems;
@@ -329,8 +330,12 @@ impl ShellWriter {
             if let Err(e) = op.SetOperationFlags(mode.flags()) {
                 log::warn!("file operation flags refused: {e}");
             }
-            if let Some(owner) = self.owner {
-                let _owner_set = op.SetOwnerWindow(HWND(owner.0 as *mut core::ffi::c_void));
+            // One that has closed meanwhile (Shile goes on in the background) can't hold a
+            // question: Windows would take that for a "no" without asking.
+            if let Some(owner) = self.owner.map(|w| HWND(w.0 as *mut core::ffi::c_void))
+                && IsWindow(Some(owner)).as_bool()
+            {
+                let _owner_set = op.SetOwnerWindow(owner);
             }
             op.Advise(&overall).ok()
         };

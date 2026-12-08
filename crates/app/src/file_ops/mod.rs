@@ -14,7 +14,9 @@
 //!   One still running when Shile quits is stopped and waited for, like any operation ([`stepping`]).
 //! - [`ChangedFolders`]: after every change, the folders it touched; folder views that aren't
 //!   watched (where Windows won't report changes) read themselves again.
-//! - [`tell`]: shows a [`notices::Notice`] in a window; [`notices`] words them.
+//! - [`tell`]: shows a [`notices::Notice`] in a window; [`notices`] words them. [`tell_anywhere`]: in
+//!   the window used last, when the one that asked has closed. With no window open (Shile runs in
+//!   the background) the windows come back for a question ([`asking_in`]) and for trouble.
 //!
 //! The UI thread never touches the disk: planning and running happen on the worker, and answers
 //! come back through one-shot channels.
@@ -33,6 +35,7 @@ use shile_platform::window_frame::WindowId;
 
 use crate::operations::{AlreadyCounted, Before, Tracker};
 use crate::strings::file_ops as text;
+use crate::windows;
 use notices::{Direction, Level, Notice};
 
 /// The app-wide file-operation state.
@@ -197,8 +200,8 @@ impl Performed {
 /// its clashes answered, or `None` (or nothing at all) to cancel the whole operation.
 pub type Asker = Box<dyn FnMut(Plan, &mut App) -> oneshot::Receiver<Option<Plan>>>;
 
-/// An [`Asker`] that shows the "name already exists" question in `window`. If the window has
-/// closed meanwhile, the operation is cancelled.
+/// An [`Asker`] that shows the "name already exists" question in `window`, or if that has closed
+/// meanwhile, in the window used last. With no window to be had, the operation is cancelled.
 pub fn asking_in(window: &Window) -> Asker {
     asking_about(Vec::new(), window)
 }
@@ -208,6 +211,14 @@ pub fn asking_about(wrong: Vec<PathBuf>, window: &Window) -> Asker {
     let handle = window.window_handle();
     Box::new(move |plan, cx| {
         let (send, answer) = oneshot::channel();
+        let handle = if cx.windows().contains(&handle) {
+            handle
+        } else if let Some(other) = windows::come_back(cx) {
+            other.handle
+        } else {
+            log::debug!("no window to ask a paste's question in");
+            return answer;
+        };
         let shown = handle.update(cx, |_, window, cx| {
             crate::explorer::clash_question::ask(plan, &wrong, send, window, cx);
         });
@@ -284,6 +295,9 @@ pub fn perform_after(
                 crate::tags::follow(&report.record.changes, cx);
                 crate::tray::follow(&report.record.changes, cx);
                 announce(plan, cx);
+            }
+            if cx.windows().is_empty() {
+                tell_of_trouble(&performed, cx);
             }
         });
         // Nobody waiting (the view closed): the change is recorded all the same.
@@ -556,8 +570,8 @@ fn step(direction: Direction, window: &mut Window, cx: &mut App) {
             }
         });
         let shown = cx.update_window(window_handle, |_, window, cx| tell(&notice, window, cx));
-        if shown.is_err() {
-            log::debug!("an undo or redo finished after its window closed");
+        if shown.is_err() && notice.level == Level::Warning {
+            cx.update(|cx| tell_anywhere(&notice, cx));
         }
     })
     .detach();
@@ -570,6 +584,50 @@ pub(crate) fn unavailable(why: String) -> Notice {
         title: Some(text::NOTHING_CHANGED_TITLE.to_owned()),
         text: why,
     }
+}
+
+/// A change ended with no window open: if something wasn't done, the windows come back to say so
+/// (its card, if it has one, shows in them). Not if the user stopped it themselves.
+fn tell_of_trouble(performed: &Performed, cx: &mut App) {
+    if let Some(notice) = performed.notice() {
+        if notice.level == Level::Warning {
+            tell_anywhere(&notice, cx);
+        }
+        return;
+    }
+    let Performed::Ran {
+        plan,
+        report,
+        checked,
+        on_panel: true,
+    } = performed
+    else {
+        return;
+    };
+    let trouble = notices::has_problem(plan, report)
+        || checked.as_ref().is_some_and(|checked| !checked.all_match());
+    if trouble && crate::operations::board(cx).read(cx).tells_of_trouble() {
+        windows::come_back(cx);
+    }
+}
+
+/// Shows `notice` in the window used last, opening the windows again if none is open: for
+/// something the user must hear though the window that asked for it has closed.
+pub fn tell_anywhere(notice: &Notice, cx: &mut App) {
+    let Some(front) = windows::come_back(cx) else {
+        log::debug!("no window to say what went wrong in");
+        return;
+    };
+    // Once the window is there to show it.
+    let notice = notice.clone();
+    cx.defer(move |cx| {
+        let told = front
+            .handle
+            .update(cx, |_, window, cx| tell(&notice, window, cx));
+        if told.is_err() {
+            log::debug!("the window closed before it could say what went wrong");
+        }
+    });
 }
 
 /// Shows `notice` in `window`.

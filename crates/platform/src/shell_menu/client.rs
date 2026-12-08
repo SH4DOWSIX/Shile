@@ -11,6 +11,7 @@
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::windows::process::CommandExt as _;
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::Duration;
 
@@ -141,8 +142,20 @@ impl Helper {
     }
 }
 
+/// Whether a spare is wanted: not while Shile runs with no window.
+static SPARE_WANTED: AtomicBool = AtomicBool::new(true);
+
+/// Lets the spare helper go, until [`warm_up`] is called again (Shile has no window, so nobody can
+/// ask for a menu, and Windows' add-ons hold a good deal of memory).
+pub fn let_spare_go() {
+    SPARE_WANTED.store(false, Ordering::SeqCst);
+    // Its input closes, and it quits by itself.
+    drop(SPARE.lock().take());
+}
+
 /// Starts the spare helper if there isn't one, on a thread of its own (returns at once).
 pub fn warm_up() {
+    SPARE_WANTED.store(true, Ordering::SeqCst);
     let started = std::thread::Builder::new()
         .name("menu-helper-start".into())
         .spawn(keep_spare);
@@ -159,8 +172,8 @@ fn keep_spare() {
     match Helper::start(true) {
         Ok(helper) => {
             let mut spare = SPARE.lock();
-            if spare.as_mut().is_some_and(Helper::alive) {
-                // Another started meanwhile; this one isn't needed (its input closes and it quits).
+            if !SPARE_WANTED.load(Ordering::SeqCst) || spare.as_mut().is_some_and(Helper::alive) {
+                // The last window closed, or another started meanwhile; this one isn't needed (its input closes and it quits).
                 return;
             }
             *spare = Some(helper);

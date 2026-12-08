@@ -1,5 +1,6 @@
 //! Passwords for locked archives. A password typed is kept in memory until Shile closes, so it's
-//! asked for once per archive; it's never saved or logged.
+//! asked for once per archive; it's never saved or logged. Staying in the background counts as closing
+//! ([`forget_all`]).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -28,6 +29,11 @@ pub fn keep(archive: &Path, password: String) {
         .get_or_insert_default()
         .insert(key(archive), password);
     TYPED.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Forgets every password: Shile's last window has closed, and nothing is being unpacked.
+pub fn forget_all() {
+    KNOWN.lock().take();
 }
 
 /// How many passwords have been typed so far: a preview made before the last one may have been

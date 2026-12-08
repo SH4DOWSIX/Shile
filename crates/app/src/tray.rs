@@ -172,7 +172,7 @@ pub fn bring(
         let Some(window) = window else { return };
         // Says what went wrong, if anything, and selects what arrived.
         let heard = view.update(cx, |view, cx| {
-            view.pasted(performed, None, into, window, cx);
+            view.pasted(performed, into, window, cx);
         });
         if heard.is_err()
             && let Some(notice) = performed.notice()

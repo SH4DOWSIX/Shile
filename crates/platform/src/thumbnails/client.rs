@@ -117,6 +117,13 @@ impl ThumbnailWorker {
         self.shared.wake.notify_all();
     }
 
+    /// Forgets every thumbnail made and every request still waiting, to give the memory back.
+    pub fn forget_all(&self) {
+        let mut state = self.shared.state.lock();
+        state.queue.forget_waiting();
+        state.cache.clear();
+    }
+
     /// Drops every request still waiting (the folder changed). Those being made finish.
     pub fn forget_waiting(&self) {
         self.shared.state.lock().queue.forget_waiting();

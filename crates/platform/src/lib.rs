@@ -1,7 +1,7 @@
 //! Shile's platform layer: every call into Windows lives here, behind neutral types, so the rest
 //! of the app never names the `windows` crate (docs/PLAN.md §5.1).
 //!
-//! - [`background`]: background (low) CPU and disk priority for helper threads.
+//! - [`background`]: low CPU and disk priority for helper threads, and for Shile with no window.
 //! - [`change_journal`]: what changed on a drive, also while Shile was closed (read only).
 //! - [`clipboard`]: files and text on the Windows clipboard (copy, cut and paste).
 //! - [`connections`]: network drives Windows hasn't connected yet, and its sign-in window for
@@ -19,7 +19,9 @@
 //! - [`jump_list`]: the menu of Shile's taskbar button.
 //! - [`known_folders`]: where Desktop, Documents, Downloads and the like really are.
 //! - [`listing`]: fast folder listing ([`WindowsFs`], the real-disk `Fs`).
+//! - [`menu_colours`]: Windows' own menus drawn dark or light.
 //! - [`network`]: network locations saved in Windows, and computers found on the network.
+//! - [`notification_icon`]: Shile's icon by the clock, and its menu.
 //! - [`pdf_helper`]: words looked for in PDFs, by a separate helper process.
 //! - [`pointer`]: which window the mouse pointer is over (a tab dragged between windows).
 //! - [`preview_handlers`]: Windows' own previewers (PDF, Office…), shown live by a separate
@@ -73,7 +75,9 @@ pub mod jump_list;
 pub mod known_folders;
 pub mod listing;
 mod long_path;
+pub mod menu_colours;
 pub mod network;
+pub mod notification_icon;
 pub mod pdf_helper;
 pub mod pointer;
 pub mod preview_handlers;

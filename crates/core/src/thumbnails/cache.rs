@@ -63,6 +63,12 @@ impl ThumbCache {
         }
     }
 
+    /// Forgets everything.
+    pub fn clear(&mut self) {
+        self.files = HashMap::new();
+        self.used = 0;
+    }
+
     /// The thumbnail for `key`, if it's been made: `Some(None)` means Windows has none.
     pub fn get(&mut self, key: &ThumbKey) -> Option<Cached> {
         self.clock += 1;
@@ -219,6 +225,16 @@ mod tests {
         assert!(cache.get(&key("used", 32)).is_some());
         assert!(cache.get(&key("newest", 32)).is_some());
         assert!(cache.used() <= 1000);
+    }
+
+    #[test]
+    fn clearing_forgets_everything_and_it_fills_again() {
+        let mut cache = ThumbCache::new(1000);
+        cache.put(key("a", 32), thumb(400));
+        cache.clear();
+        assert_eq!((cache.used(), cache.get(&key("a", 32))), (0, None));
+        cache.put(key("a", 32), thumb(400));
+        assert_eq!(cache.used(), 400);
     }
 
     #[test]

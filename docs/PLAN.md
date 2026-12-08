@@ -537,7 +537,7 @@ ignored real-PC test lists a folder's empty-space menu), lines tidied; Shile's e
 `OwnItem`s (entries ticked / dotted, submenus, lines); `track` (`TrackPopupMenuEx`), `run` (`InvokeCommand`, by position)),
 `keep_alive` (`Lifetime`: the process reference add-ons may hold (`SHSetInstanceExplorer`);
 `Linger`: a used helper quits 2 s after nothing of its own shows and nobody holds the reference,
-or after 60 s with nothing showing; tested), `dark` (uxtheme's unnamed 135/133/136, build 18362+).
+or after 60 s with nothing showing; tested), dark or light by `platform::menu_colours` (uxtheme's unnamed 135/133/136, build 18362+).
 Part 10c (Shile's look): `core::shell_menu::MenuLook` (solid `0xRRGGBB` colours, font family,
 interface size %, sizes in design px; `MenuRequest::look`, `None` = Windows' look; tested),
 `ui::windows_menu::look` (from the palette: `panel`, hover wash laid over it, `text`, `muted`,
@@ -1126,6 +1126,18 @@ each whole list too. `keeper`: catches up at start and after lost changes, else 
 the mark moves on only after `Timing::settle` (5 s) with everything reported applied; a second look 5 s after
 each start of the watch; a full read every 7 days. The example `change_journal -- --catch-up <minutes>` runs
 this same code on real drives and compares the result with a fresh read.
+
+Running in the background (Quiet index task 4): `app::background` (the setting `keep_running`, GPUI's
+`QuitMode::Explicit` while it's on; `last_window_closed` = pictures, previews, the spare menu helper and
+typed archive passwords let go, the process quiet once no file work runs; `window_opening` puts it back;
+`until_window` = timers that only serve a window wait there: `places`, `network_places`, `clipboard`,
+`recycle_bin::watch`). `platform::notification_icon` (the icon, its menu and its one notification, on a
+thread of its own; heard again when Explorer restarts; `WM_CLOSE` from another program = quit).
+`platform::background::set_quiet` (below normal priority and power saving; not Windows' process background
+mode, which would push the lists out to the disk). `platform::menu_colours` (shared with the right-click
+menu's helper). `windows::come_back` (the window used last, or the windows opened as a start would, from
+`session::start_again`). `file_ops`: a question whose window has closed is asked in the window used last;
+`tell_of_trouble` / `tell_anywhere` bring the windows back when something went wrong.
 
 Phase 5 sweep (task 8): `core::search::contains` (`Word`: whether a name holds a typed word and
 where, ignoring case and accents; used by `matcher` for everything but the "similar" names, which
@@ -1825,6 +1837,7 @@ cannot change any file, so it is safe to use daily from the start.
 | 2026-12-08 | **Tab styles** (owner, after seeing the mockups: all of them, and more, with the user picking one in Settings; inactive tabs always have a faint see-through fill, not only on hover). Built the same day: §12, "Tab styles task list". They go into 0.1.1, which waits for them. Claude's choices: ten styles, Classic (today's) as the default, the names, the last four styles (E6 to E9). |
 | 2026-12-08 | **A slider for how much inactive tabs' background shows** (owner), under the tab styles in Settings. Claude's choices: 0 to 100 % in steps of 5, for every style alike; 15 % is the faint look the owner had settled on and the default; 100 % is 8 % opaque, the most that keeps names readable. |
 | 2026-12-08 | **Quiet index** (owner: the search list always up to date with the least work for the drives; agreed after a look at how Arke does it, RESEARCH.md §5). Order: save only the changes; test reading Windows' change journal without administrator rights, and catch up from it if that works; then "Keep running in the background" and "Start with Windows", two switches, **both off by default**; an administrator helper only if the journal test fails and the owner still wants it. The icon by the clock shows only while background running is on (replaces "no icon near the clock", 2026-12-07, for that case). Not copied: Arke's rule of reading again only once the list is 24 hours old, as new files could be missing from results without a word. Task list in §12. |
+| 2026-12-08 | **Keep running in the background** (Quiet index task 4). Owner: the wording as shown; the icon's menu is Open Shile and Quit Shile; **the icon is there the whole time the setting is on**, window or not; **closing the last window doesn't stop a copy**: it goes on, and the window opens again if Shile has to ask something or something wasn't done. Quitting from the icon stops it, as closing did. Claude's choices: the name question of a copy whose window closed is asked in another open window too, instead of cancelling it (also with the setting off); closing a window while such a question is open still cancels that copy; typed archive passwords are forgotten when the last window closes and nothing is being unpacked ("until you close Shile"); with no window, whatever is asked for opens in a tab, as at a start; Windows' own "too big for the Recycle Bin" question is asked without a window if that one has closed (before, Windows took it for a no). |
 | 2026-12-08 | **Catching up from the change journal** (Quiet index task 3; Claude's choices, nothing visible). Only folders made or renamed are looked up by number, not files: their folder's listing shows them, compared by exact name, size, date and flags as a full read would see them. Nothing of the list's own format changed: the place in the journal is in the small file beside it, so lists from 0.1.1 are read once more, then followed. The place saved is always on the early side (changes replayed twice do no harm). A weekly full read comes after catching up, not instead of it. |
 
 ## 11. Open questions for the owner
@@ -1843,7 +1856,9 @@ None at the moment.
 
 **Tab styles, and a slider for inactive tabs' background: built and pushed 2026-12-08 (owner's word)** (the task list "Tab styles" below; §10, §5, DESIGN.md "Tab styles"). Tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox: all ten styles in dark and light, at 80 % and 150 %, with Mica, crowded, left | right; top / bottom in Browser, Strip and Blocks; a tab dragged along the row (five styles); ✕ on hover (Slanted); the tiles, the slider, both reset arrows, the settings search, the page wide and narrow; the slider at 0, 50 and 100 % (four styles). **Not tried**: files dragged over a tab, a tab dragged out of its window, two windows. Known: in dark, with the slider from about half way, inactive tabs are as light as or lighter than the open one in the styles whose open tab is `surface` (Classic, Browser, Slanted, Blocks). E6 to E9 (Outline, Solid, Slanted, Blocks) are in; the owner was asked whether all four stay and hasn't said.
 
-**Next to build: the quiet index, task 4** (keep running in the background; task list "Quiet index" below): **first show the owner the wording and the icon's menu.** **Task 3 (catch up from the journal) built 2026-12-08**: nothing visible but the list being current at once after a start; new tests on a pretend journal and the fake disk, all pass, self-review done; checked on all internal drives and in the real app (results in the task list). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
+**Keep running in the background (quiet index task 4): built 2026-12-08, waiting for the owner to try it** (§10, §5; what was checked is in the task list "Quiet index" below). 1,520 tests pass, clippy and fmt clean, self-review done.
+
+**Next to build: the quiet index, task 5** (start with Windows; task list below). **Task 3 (catch up from the journal) built 2026-12-08**: nothing visible but the list being current at once after a start; new tests on a pretend journal and the fake disk, all pass, self-review done; checked on all internal drives and in the real app (results in the task list). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
 
 **Also waiting: the owner updates from 0.1.0 to 0.1.1 inside Shile** (Settings ▸ About), the first real update, and says how it went.
 
@@ -2152,8 +2167,8 @@ is quieter hard drives and a list that's current sooner.
    - Known: a changed item that can't be looked at just then (other than gone or not allowed) keeps its old entry
      until the weekly read or its next change, as the watch has always done.
 
-4. [ ] **Keep running in the background** (Settings ▸ Start-up, off by default). Show the owner the wording and
-   the icon's menu before building.
+4. [x] **Keep running in the background** (Settings ▸ Start-up, off by default; built 2026-12-08, wording and menu
+   agreed first).
    - Closing the last window leaves Shile running with an icon by the clock. Click: the window comes back as a
      normal start would open it. Right-click: Open Shile, Quit Shile. The icon comes back if Explorer restarts.
      A "Quit Shile" command in the palette too. Turning the switch off with no window open can't happen; with
@@ -2169,6 +2184,20 @@ is quieter hard drives and a list that's current sooner.
    - Measure memory and processor use with no window over an hour, and the time to open a window against a
      normal start. Memory must not grow with each window opened and closed.
    - In code, call it `background` / `notification_icon`: `tray` already means the collection tray.
+
+   **Checked (2026-12-08, debug build, Windows 11, sandbox, `APPDATA` pointed at a scratch folder, screenshots):**
+   - The icon, its menu (dark) and both clicks with a real mouse; the window in front; the switch off and on (icon
+     gone and back); closing with it off ends Shile; a folder asked for with no window open.
+   - 30,000 files copying, the window closed: went on at normal priority, its card there when opened again; a
+     second paste waiting in line, whose name was taken: the window came back with the question, nothing replaced;
+     a locked file: it came back with the card saying why. Quit from the icon part-way: 0.12 s, only whole files
+     left, originals untouched.
+   - A file made with no window open was in the whole-PC results at once.
+   - Opened and closed 30 times: 120 MB before and after, no handles or threads more. A window came in about 0.3 s.
+   - Too big for the Recycle Bin, its window gone (`too_big_tests::no_when_the_window_has_gone…`): Windows asks; No keeps it.
+   - **Not tried**: the one-time notification (notifications are off in Windows on the test PC), Explorer restarting,
+     the installer's new message (not built), an update or signing out with no window, ejecting a drive with no
+     window, several windows or workspaces, an archive failing with no window, light theme, another screen scaling, Windows 10.
 
 5. [ ] **Start with Windows** (Settings ▸ Start-up, its own switch, off by default; needs task 4's, and turns it
    on). A shortcut in the user's own Startup folder, so no registry writing (S6); it starts Shile with no window.
@@ -3792,3 +3821,4 @@ them at all.
 - 2026-12-08 — The quiet index planned with the owner after another look at Arke (RESEARCH.md §5); no code. Next: its task 1 (§12).
 - 2026-12-08 — Quiet index task 1 (save only the changes) built, and task 2 (the journal without administrator rights) tested: good enough, though names are never given. Next: task 3 (§12).
 - 2026-12-08 — Quiet index task 3 (catch up from the change journal) built: no drive is read at start any more unless the journal is in doubt, plus once a week. Next: task 4, beginning with its wording and menu for the owner (§12).
+- 2026-12-08 — Quiet index task 4 (keep running in the background, with an icon by the clock) built, waiting for the owner to try it. Next: task 5 (start with Windows).

@@ -1,4 +1,6 @@
-//! Draws the helper's menus dark or light, matching Shile rather than Windows' own setting.
+//! Draws Windows' own menus dark or light, matching Shile rather than Windows' setting: the
+//! right-click menu ([`crate::shell_menu`]) and the menu of the icon by the clock
+//! ([`crate::notification_icon`]).
 //!
 //! Windows has no public switch for this. Explorer and many programs (Notepad++, for one) use
 //! three functions `uxtheme.dll` exports by number only, present since Windows 10 version 1903
@@ -18,15 +20,25 @@ use crate::windows_version;
 /// The first build with these functions (Windows 10 version 1903).
 const FIRST_BUILD: u32 = 18362;
 
-/// "SetPreferredAppMode": 2 = always dark, 3 = always light.
+/// How a menu is drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MenuColours {
+    /// As Windows' own setting says when the menu opens.
+    #[default]
+    LikeWindows,
+    Dark,
+    Light,
+}
+
+/// "SetPreferredAppMode": 1 = as Windows' setting says, 2 = always dark, 3 = always light.
 type SetPreferredAppMode = unsafe extern "system" fn(i32) -> i32;
 /// "AllowDarkModeForWindow".
 type AllowDarkModeForWindow = unsafe extern "system" fn(HWND, BOOL) -> BOOL;
 /// "FlushMenuThemes".
 type FlushMenuThemes = unsafe extern "system" fn();
 
-/// Makes this process's menus dark (or light), with `window` owning them.
-pub(super) fn follow(dark: bool, window: HWND) {
+/// Draws this process's menus in `colours`, with `window` owning them.
+pub(crate) fn follow(colours: MenuColours, window: HWND) {
     if !windows_version::build().is_some_and(|b| b >= FIRST_BUILD) {
         return;
     }
@@ -44,11 +56,15 @@ pub(super) fn follow(dark: bool, window: HWND) {
     unsafe {
         if let Some(set_mode) = GetProcAddress(uxtheme, by_number(135)) {
             let set_mode: SetPreferredAppMode = std::mem::transmute(set_mode);
-            set_mode(if dark { 2 } else { 3 });
+            set_mode(match colours {
+                MenuColours::LikeWindows => 1,
+                MenuColours::Dark => 2,
+                MenuColours::Light => 3,
+            });
         }
         if let Some(allow) = GetProcAddress(uxtheme, by_number(133)) {
             let allow: AllowDarkModeForWindow = std::mem::transmute(allow);
-            let _was_allowed = allow(window, BOOL::from(dark));
+            let _was_allowed = allow(window, BOOL::from(colours != MenuColours::Light));
         }
         if let Some(flush) = GetProcAddress(uxtheme, by_number(136)) {
             let flush: FlushMenuThemes = std::mem::transmute(flush);

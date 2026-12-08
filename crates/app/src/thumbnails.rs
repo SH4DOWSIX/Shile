@@ -96,6 +96,19 @@ impl Thumbnails {
         cx.global::<GlobalThumbnails>().0.clone()
     }
 
+    /// Lets every picture go: there's no window to draw them in.
+    pub fn let_go(cx: &mut App) {
+        Self::global(cx).update(cx, |cache, cx| {
+            for worker in [&cache.local, &cache.network].into_iter().flatten() {
+                worker.forget_all();
+            }
+            let images = std::mem::take(&mut cache.images);
+            cache.let_go.extend(images.into_values().map(|s| s.image));
+            cache.used = 0;
+            cache.free_let_go(cx);
+        });
+    }
+
     /// A view left its folder: thumbnails still waiting are dropped, so the helpers don't go on
     /// making pictures nobody will see. Every view is then told, so what's still on screen (in
     /// another tab or window) asks again, ahead of the rest.

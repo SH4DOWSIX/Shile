@@ -13,8 +13,8 @@ use std::sync::Arc;
 
 use futures::channel::oneshot;
 use gpui::{
-    Anchor, App, Context, Entity, IntoElement, ParentElement as _, PathPromptOptions, Styled as _,
-    Window,
+    Anchor, App, AsyncApp, Context, Entity, IntoElement, ParentElement as _, PathPromptOptions,
+    Styled as _, Window,
 };
 use gpui_component::button::{Button, ButtonVariants as _};
 use gpui_component::popover::{Popover, PopoverState};
@@ -235,6 +235,15 @@ impl ExplorerView {
                 }
             };
             let trouble = trouble.lock().take();
+            // In case nobody is left to hear it here.
+            let said = match &trouble {
+                Some(Trouble::Password { .. }) => Some(Notice::warning(
+                    text::NOTHING_EXTRACTED.to_owned(),
+                    format!("{}.", text::password_title(&file_name(&again.from.archive))),
+                )),
+                Some(why) => notice(why),
+                None => None,
+            };
             let heard = view.update_in(cx, |v, window, cx| match trouble {
                 Some(Trouble::Password { wrong }) => v.ask_password(again, wrong, window, cx),
                 Some(why) => {
@@ -244,8 +253,10 @@ impl ExplorerView {
                 }
                 None => v.extracted(&again, &performed, window, cx),
             });
-            if heard.is_err() {
-                log::debug!("an extraction finished after its view closed");
+            if heard.is_err()
+                && let Some(said) = said
+            {
+                AsyncApp::update(cx, |cx| file_ops::tell_anywhere(&said, cx));
             }
         })
         .detach();

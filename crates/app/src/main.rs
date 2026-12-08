@@ -6,6 +6,7 @@
 
 mod archives;
 mod arrangement;
+mod background;
 mod box_select;
 mod clipboard;
 mod command_palette;
@@ -155,6 +156,7 @@ fn main() {
             recycle_bin::BinWatch::init(cx);
             operations::init(cx);
             updates::init(cx);
+            background::init(cx);
             clipboard::init(cx);
             log::info!(
                 "theme and components ready {} ms after launch",

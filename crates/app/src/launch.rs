@@ -148,10 +148,16 @@ fn open(request: Request, open_in: OpenOutside, cx: &mut App) -> Task<()> {
         select_items(&request, cx);
         return Task::ready(());
     }
-    if open_in == OpenOutside::NewTab
-        && let Some(front) = windows::front(cx)
-    {
-        windows::activate(&front, cx);
+    // With no window open (Shile runs in the background) this is like a start: the windows come
+    // back, and what's asked for goes in a tab.
+    let starting = cx.windows().is_empty();
+    let open_in = if starting {
+        OpenOutside::NewTab
+    } else {
+        open_in
+    };
+    if open_in == OpenOutside::NewTab {
+        windows::come_back(cx);
     }
     if request.paths.is_empty() {
         if open_in == OpenOutside::NewWindow {

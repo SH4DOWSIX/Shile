@@ -274,6 +274,23 @@ impl Previews {
         cx.global::<GlobalPreviews>().0.clone()
     }
 
+    /// Lets every preview go: there's no window to show them in.
+    pub fn let_go(cx: &mut App) {
+        Self::global(cx).update(cx, |cache, cx| {
+            let pictures = cache.done.drain().filter_map(|(_, kept)| {
+                let Preview::Picture(image) = &*kept.preview else {
+                    return None;
+                };
+                Some(image.clone())
+            });
+            cache.let_go.extend(pictures);
+            cache.done.shrink_to_fit();
+            for image in cache.let_go.drain(..) {
+                cx.drop_image(image, None);
+            }
+        });
+    }
+
     /// The preview of `subject` if it's ready; otherwise it's asked for (once) and `None` means
     /// "still being made". `network` says whether it's across the network.
     pub fn get(&mut self, subject: &Subject, network: bool) -> Option<Arc<Preview>> {

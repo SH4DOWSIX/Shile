@@ -10,14 +10,12 @@
 //! - [`host`]: the helper's side: [`host::run`] is its whole life.
 //! - `menu`: makes, shows and runs the menu, with Shile's own entries at the top.
 //! - `keep_alive`: when a helper that ran an entry may quit (a Properties window keeps it).
-//! - `dark`: dark or light menus, matching Shile (Windows' frame around the menu).
 //! - `paint`: Windows' menu painted in Shile's colours, font and spacing.
 
 pub mod client;
-mod dark;
 pub mod host;
 mod keep_alive;
 mod menu;
 mod paint;
 
-pub use client::{HOST_ARGUMENT, MenuError, show, warm_up};
+pub use client::{HOST_ARGUMENT, MenuError, let_spare_go, show, warm_up};

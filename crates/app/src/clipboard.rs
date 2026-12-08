@@ -154,6 +154,7 @@ fn mark(sequence: u32, keys: HashSet<Vec<OsString>>, cx: &mut App) {
     let watch = cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(CHECK_EVERY).await;
+            crate::background::until_window(cx).await;
             if !cx.update(still_marked) {
                 break;
             }

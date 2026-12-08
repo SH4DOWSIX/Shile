@@ -117,6 +117,7 @@ impl BinWatch {
         }
         self.settle = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SETTLE).await;
+            crate::background::until_window(cx).await;
             if this
                 .update(cx, |this, cx| {
                     this.settle = None;

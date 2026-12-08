@@ -22,7 +22,7 @@ use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use gpui::{Context, Div, InteractiveElement as _, ScrollStrategy, Stateful, Window};
+use gpui::{AsyncApp, Context, Div, InteractiveElement as _, ScrollStrategy, Stateful, Window};
 use shile_core::drop_effect::Effect;
 use shile_core::file_ops::{Outcome, Request, paths};
 use shile_core::loader::Status;
@@ -228,8 +228,14 @@ impl ExplorerView {
             let Ok(performed) = result.await else {
                 return;
             };
+            // Also once the view has closed: cut items that were moved mustn't stay there.
+            if let (Some(files), Performed::Ran { report, .. }) = (&clipboard, &performed) {
+                AsyncApp::update(cx, |cx| {
+                    clipboard::after_paste(files, report.all_done(), cx);
+                });
+            }
             let heard = view.update_in(cx, |v, window, cx| {
-                v.pasted(&performed, clipboard.as_ref(), dest, window, cx);
+                v.pasted(&performed, dest, window, cx);
             });
             if heard.is_err() {
                 log::debug!("a paste finished after its view closed");
@@ -238,13 +244,11 @@ impl ExplorerView {
         .detach();
     }
 
-    /// A paste (or drop) is over: says what went wrong, if anything; empties the clipboard after
-    /// a complete move of cut items; selects the new items once they're listed. Also what the
-    /// tray brought here ([`crate::tray`]).
+    /// A paste (or drop) is over: says what went wrong, if anything; selects the new items once
+    /// they're listed. Also what the tray brought here ([`crate::tray`]).
     pub(crate) fn pasted(
         &mut self,
         performed: &Performed,
-        clipboard: Option<&ClipboardFiles>,
         dest: PathBuf,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -255,9 +259,6 @@ impl ExplorerView {
         let Performed::Ran { report, .. } = performed else {
             return;
         };
-        if let Some(files) = clipboard {
-            clipboard::after_paste(files, report.all_done(), cx);
-        }
         let names: HashSet<OsString> = report
             .outcomes
             .iter()

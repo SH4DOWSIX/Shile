@@ -88,6 +88,13 @@ begin
   Result := CheckForMutexes(RunningName(ExpandConstant('{app}\shile.exe')));
 end;
 
+// It may be running with no window (Settings, Start-up): only its icon can quit it then.
+function StillOpen: String;
+begin
+  Result := '{#Name} is open. Close it (let it finish any copying first), then try again.' + #13#10#13#10
+    + 'No window to close? Right-click its icon by the clock and choose Quit {#Name}.';
+end;
+
 // Started by Shile itself (crates/platform/src/update_file.rs), which is closing.
 function IsUpdate: Boolean;
 begin
@@ -118,7 +125,7 @@ begin
     Result := 'This folder holds a portable Shile, with its own settings. Go back and choose another folder.'
   else
     while (Result = '') and IsOpen do
-      if SuppressibleMsgBox('{#Name} is open. Close it (let it finish any copying first), then try again.',
+      if SuppressibleMsgBox(StillOpen,
         mbInformation, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
         Result := '{#Name} is still open, so nothing was changed.';
 end;
@@ -171,7 +178,7 @@ begin
   if Step = usUninstall then
   begin
     while IsOpen do
-      if SuppressibleMsgBox('{#Name} is open. Close it (let it finish any copying first), then try again.',
+      if SuppressibleMsgBox(StillOpen,
         mbInformation, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then
         Abort;
     TakeBack;

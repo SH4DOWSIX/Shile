@@ -95,6 +95,14 @@ impl IconCache {
         cx.global::<GlobalIcons>().0.clone()
     }
 
+    /// Lets every icon go: there's no window to draw them in.
+    pub fn let_go(cx: &mut App) {
+        Self::global(cx).update(cx, |cache, _| {
+            cache.icons = HashMap::new();
+            cache.per_file = 0;
+        });
+    }
+
     /// Keeps the icon size in step with how `window` is drawn (UI scale and screen scaling).
     /// Called as the window draws; views redraw (and ask again) when the size changes.
     pub fn follow_window(&mut self, window: &Window, cx: &mut Context<Self>) {

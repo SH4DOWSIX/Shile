@@ -221,6 +221,12 @@ impl Board {
             .any(|op| !matches!(op.state, State::Finished(_)))
     }
 
+    /// Whether a card says that something wasn't done, other than because the user stopped it.
+    pub fn tells_of_trouble(&self) -> bool {
+        self.shown()
+            .any(|op| matches!(&op.state, State::Finished(end) if !end.stopped))
+    }
+
     /// Goes up each time a card appears.
     pub fn generation(&self) -> u64 {
         self.generation
