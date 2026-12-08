@@ -1854,7 +1854,7 @@ cannot change any file, so it is safe to use daily from the start.
 
 ## 11. Open questions for the owner
 
-Make a new version with the quiet index (0.1.2)? Asked 2026-12-08.
+None at the moment.
 
 ---
 
@@ -1872,7 +1872,7 @@ Make a new version with the quiet index (0.1.2)? Asked 2026-12-08.
 
 **Start with Windows (quiet index task 5): built 2026-12-08, waiting for the owner to try it** (§10, §5; what was checked is in the task list "Quiet index" below). 1,528 tests pass, clippy and fmt clean, self-review done.
 
-**The quiet index is finished (2026-12-08; task list below). Next: ask the owner whether to make a new version** (0.1.2: its part in `CHANGELOG.md` and the version in `Cargo.toml` are still to write), and what comes after. Committed on `public`, not pushed. **Task 3 (catch up from the journal) built 2026-12-08**: nothing visible but the list being current at once after a start; new tests on a pretend journal and the fake disk, all pass, self-review done; checked on all internal drives and in the real app (results in the task list). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
+**The quiet index is finished (2026-12-08; task list below). Next: 0.1.2, with it** (owner's word, 2026-12-08: push, build and publish, to try it as a user would). **Task 3 (catch up from the journal) built 2026-12-08**: nothing visible but the list being current at once after a start; new tests on a pretend journal and the fake disk, all pass, self-review done; checked on all internal drives and in the real app (results in the task list). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
 
 **Also waiting: the owner updates from 0.1.0 to 0.1.1 inside Shile** (Settings ▸ About), the first real update, and says how it went.
 

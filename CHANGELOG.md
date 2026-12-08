@@ -4,6 +4,18 @@ One part for each version, newest first, written for the people who use Shile. S
 part in Settings ▸ About, and `installer/package.ps1` makes it the text of the version's GitHub page.
 Only `### headings`, `- points` (each on one line) and plain lines are shown.
 
+## 0.1.2
+
+### Whole-PC search
+- Up to date moments after Shile starts: it catches up on what changed while it was closed, instead of reading your drives again
+- Much less reading and writing: only what changed is saved, and each drive is read in full about once a week, or when Shile can't tell what changed
+- The first start after this update reads each drive once more
+
+### Running in the background
+- Keep Shile running when you close its last window, with an icon in the system tray: search stays up to date, Shile opens faster, and copies go on (Settings ▸ Start-up, off unless you turn it on)
+- Start Shile with Windows, with only its icon in the system tray (off unless you turn it on; not in the portable version)
+- If a copy has a question or something goes wrong while no window is open, Shile's window comes back to tell you
+
 ## 0.1.1
 
 ### Tabs

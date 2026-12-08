@@ -1,2 +1,5 @@
 /target
 *.pdb
+
+# Crash notes left by command-line tools.
+*.stackdump
