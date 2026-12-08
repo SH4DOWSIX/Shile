@@ -17,10 +17,11 @@ use gpui::{
     ParentElement as _, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _,
     div,
 };
-use shile_core::folder_tree::{Arrow, FolderTree};
+use shile_core::folder_tree::{Arrow, Fold, FolderTree};
 use shile_core::navigation::Root;
 use shile_core::{Entry, Fs as _, FsError, Location, Visibility};
 use shile_platform::WindowsFs;
+use shile_ui::components::text_tooltip;
 use shile_ui::{Colors, icons::Icon, metrics};
 
 use super::{MenuFor, OnMenu, OnNavigate, drop_id, drop_into, goes_to, item, label, opens_menu};
@@ -73,6 +74,14 @@ impl SidebarTree {
         if let Some(to_list) = self.tree.toggle(location) {
             self.list(to_list, cx);
         }
+        cx.notify();
+    }
+
+    /// Shows or folds the folders between the drive and where the tree starts again.
+    fn toggle_fold(&mut self, cx: &mut Context<Self>) {
+        // The folders come in right under the row clicked: no jumping to the current one.
+        self.scroll_pending.set(false);
+        self.tree.toggle_fold();
         cx.notify();
     }
 
@@ -200,6 +209,9 @@ pub fn rows(
     if let Some(error) = state.error(root) {
         out.push(error_row(1, &error, c));
     }
+    if let Some(fold) = state.fold(root) {
+        out.push(fold_row(fold, tree, c));
+    }
     for row in state.rows(root, visibility) {
         let here = current.is_some_and(|current| row.location.same_folder(current));
         if here {
@@ -219,7 +231,9 @@ pub fn rows(
                 c,
             ))
             .child(Icon::Folder.render(metrics::ICON_SIZE, if here { c.accent } else { c.muted }))
-            .child(label(&row.name, c));
+            .child(label(&row.name, c))
+            // The whole path: a name this far in may be cut short.
+            .tooltip(text_tooltip(row.location.to_string()));
         // Dragged out with Windows' own drag: onto FAVORITES, another folder, Explorer...
         let path = row.location.path();
         let folder = drag_drop::outgoing::draggable(folder, move |_, _| {
@@ -232,6 +246,24 @@ pub fn rows(
         }
     }
     (out, current_row)
+}
+
+/// The row standing for the folders between the drive and where the tree starts again: a click
+/// shows or folds them, a hover says which they are.
+fn fold_row(fold: &Fold, tree: &Entity<SidebarTree>, c: &Colors) -> AnyElement {
+    let tree = tree.clone();
+    let words = strings::tree_fold(fold.count, fold.open);
+    item("tree-fold", false, c)
+        .h(metrics::SIDEBAR_ITEM_HEIGHT)
+        .pl(metrics::SIDEBAR_TREE_INDENT + metrics::SIDEBAR_ARROW_COLUMN)
+        .child(
+            label(&words, c)
+                .text_size(metrics::TEXT_SMALL)
+                .text_color(c.muted),
+        )
+        .tooltip(text_tooltip(fold.above().to_string()))
+        .on_click(move |_, _, cx| tree.update(cx, |tree, cx| tree.toggle_fold(cx)))
+        .into_any_element()
 }
 
 /// A faint line under an open folder whose folders couldn't be read.

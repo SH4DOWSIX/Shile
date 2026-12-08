@@ -124,8 +124,6 @@ pub const SEARCH_MIN_WIDTH: Rems = dp(96.);
 pub const ADDRESS_MIN_WIDTH: Rems = dp(150.);
 
 // ─── Sidebar
-/// Width of the sidebar.
-pub const SIDEBAR_WIDTH: Rems = dp(220.);
 /// Height of a sidebar item.
 pub const SIDEBAR_ITEM_HEIGHT: Rems = dp(30.);
 /// Height of a sidebar section's heading (it's clickable: it collapses the section).
@@ -359,8 +357,6 @@ pub const TEXT_BESIDE_ICON_NUDGE: Rems = dp(1.);
 pub const SIDEBAR_TEXT_NUDGE: Rems = dp(2.);
 
 // ─── Preview pane and status bar
-/// Width of the preview pane.
-pub const PREVIEW_WIDTH: Rems = dp(290.);
 /// Padding inside the preview pane.
 pub const PREVIEW_PADDING: Rems = dp(18.);
 /// Radius of the preview box.

@@ -57,17 +57,17 @@ pub fn released(event: &MouseUpEvent, window: &mut Window, cx: &mut App) {
         return;
     }
     let source = window.window_handle();
-    let new_window = new_window_bounds(event.position, window);
+    let new_window = new_window_bounds(event.position, window, cx);
     // After this event: the windows involved may change, open or close.
     cx.defer(move |cx| move_out(source, &pane, id, new_window, cx));
 }
 
 /// Where a new window for a tab let go at `mouse` (in `window`) goes: so its first tab is under
 /// the mouse, the size of `window` (never maximised).
-fn new_window_bounds(mouse: Point<gpui::Pixels>, window: &Window) -> WindowBounds {
+fn new_window_bounds(mouse: Point<gpui::Pixels>, window: &Window, cx: &App) -> WindowBounds {
     let rem = window.rem_size();
     let grab = point(
-        (metrics::SIDEBAR_WIDTH + GRAB_INTO_ROW).to_pixels(rem),
+        (crate::pane_widths::sidebar(window, cx) + GRAB_INTO_ROW).to_pixels(rem),
         metrics::TITLE_BAR_HEIGHT.to_pixels(rem) - metrics::TAB_HEIGHT.to_pixels(rem) / 2.,
     );
     let origin = window.bounds().origin + mouse - grab;

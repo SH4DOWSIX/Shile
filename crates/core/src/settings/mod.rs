@@ -17,6 +17,7 @@ use crate::favorites::Favorites;
 use crate::grouping::GroupBy;
 use crate::home_layout::HomeLayout;
 use crate::launch::OpenOutside;
+use crate::pane_widths::PaneWidths;
 use crate::row_density::RowDensity;
 use crate::search::index::IndexChoice;
 use crate::session::{NewTabShows, StartIn};
@@ -146,6 +147,9 @@ pub struct Settings {
     /// The keyboard shortcuts the user changed (`crate::shortcuts`).
     #[serde(deserialize_with = "lenient")]
     pub shortcuts: CustomKeys,
+    /// How wide the sidebar and the preview pane are.
+    #[serde(deserialize_with = "lenient")]
+    pub pane_widths: PaneWidths,
     /// Settings this version doesn't know (written by a newer Shile). Kept and written back
     /// unchanged, so running an older version never deletes them.
     #[serde(flatten)]
@@ -187,6 +191,7 @@ impl Default for Settings {
             forget_opened: false,
             check_copies: false,
             shortcuts: CustomKeys::default(),
+            pane_widths: PaneWidths::default(),
             unknown: serde_json::Map::new(),
         }
     }

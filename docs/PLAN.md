@@ -1035,6 +1035,11 @@ history goes through it; `return_to_search`). `app::explorer::search_reach` (cho
 always the whole PC). Results from Home are a list without a folder, like a tag's items: ask `shows_list` for what can be done
 to items, `shows_folder` for what needs a folder (pasting, new items), `shows_home_page` for the page itself.
 
+Pane widths, the folded tree, default views (2026-12-08): `core::pane_widths` (`PaneWidths`: the limits, and what a window has
+room for; setting `pane_widths`), `app::pane_widths` (`edge`: the strip that drags a pane's edge; `sidebar` / `preview`: the
+width to draw, always asked for there). `core::folder_tree::Fold` (which levels are folded, when it starts afresh), drawn by
+`app::sidebar::tree::fold_row`. The default layout, picture size and grouping are in `settings_page::folder_view`.
+
 Filter buttons (Phase 5 task 4): in `app::explorer::search_panel` (`filter_row`: a row per
 `strings::search::FILTER_ROWS` entry (`FilterRow`: name, `FilterGroup`, buttons as (name, word));
 a button is lit when `core::search::chosen` finds its word in the box; a click calls
@@ -1776,6 +1781,10 @@ cannot change any file, so it is safe to use daily from the start.
 | 2026-12-07 | **Phase 7 sweep** (Claude's choices). Fixed from the review: an update could close Shile during an undo or redo; the About page could stay on "Starting the installer"; the installer could miss an open Shile (one started while another was closing, or in a folder with a comma); a folder asked for while Shile quits was lost; a shortcut to a computer that's off held up the other icons; a folder taken out of the taskbar menu and opened again was forgotten; the preview pane's Cloud line could differ from the list's sign. Found besides: **closing Shile during an undo or redo didn't wait for it** (S4): it's now stopped and waited for like any operation; what wasn't put back stays where it was. **Smaller program**: the whole program is optimised at once (a release build takes 7 to 12 minutes) and Shile's window code and some libraries are built for size (`Cargo.toml`). |
 | 2026-12-08 | **Back returns to search results** (owner agreed to the suggestion and both choices). Back and Forward bring back the search a place was left with: words, filters, reach, sort, scroll position, the opened item selected; a Ctrl+F filter too. The earlier results show at once and the search runs again quietly. Up stays the containing folder, Escape ends a search, nothing is kept once Shile closes. The Back / Forward menus say "Search: “garden” in Whole PC". Claude's choices: a search is kept with the place it was typed in, not as a stop of its own; opening the very folder that was searched counts as a step, so Back returns from it too; the opened item doesn't jump to the top as "often opened" on coming back. |
 | 2026-12-08 | **Searching from Home** (owner: "I am unable to search from home"). Home has the search box; with no folder there, it always searches the whole PC (Ctrl+F, Ctrl+Shift+F and F3 alike), the panel lists only that, and results replace the page while something is typed. With the index off, typing shows the card offering it. Pasting and new folders are refused in those results, as in a tag's list. The sort and preview buttons join the toolbar once the keyboard leaves the box, so it doesn't jump while typing. |
+| 2026-12-08 | **Folder tree deep down** (owner picked "Fold the levels above" of three). From five levels below the drive, the levels in between become one row ("… 4 folders above") and the tree starts again two levels above the current folder. A click on the row shows them, another folds them; hovering any tree row gives its full path. Claude's choices: the tree keeps its starting point while you move around just below it (up to five levels from it), so rows don't shift at every click; folders opened with the arrows alone, without going there, aren't folded. |
+| 2026-12-08 | **Sidebar and preview pane can be dragged wider or narrower** (owner). Limits: sidebar 160–560, preview pane 220–800; double-click for the usual 220 / 290. One width for every window, remembered. The list keeps at least 400. Up to its usual width the preview pane leaves the list's columns whole; dragged wider, the list gives way and scrolls sideways. |
+| 2026-12-08 | **Default view in Settings** (owner). Files and folders ▸ Folders gains "Show folders as" (Details or Icons), "Picture size" and "Group folders by" beside "Sort folders by"; folders with their own view keep it. Columns isn't offered: it's a tab's mode, never a default (2026-12-05). |
+| 2026-12-08 | **Only the public repository from now on** (owner). `shile-private` is locked and kept to look back on. Pushing to the public one still needs the owner's word each time. |
 
 ## 11. Open questions for the owner
 
@@ -1785,9 +1794,11 @@ None at the moment.
 
 ## 12. Status
 
-**Current phase:** Phase 7 is finished and tagged `phase-7` (2026-12-07); the owner is skipping Phase 8 (speed extras) for now. **The repository `Shile` (remote `public`) is public since 2026-12-07**; the full history stays in the private `shile-private` (remote `origin`). How to send changes there: Phase 7 task 8, "Later changes".
+**Current phase:** Phase 7 is finished and tagged `phase-7` (2026-12-07); the owner is skipping Phase 8 (speed extras) for now. **The repository `Shile` (remote `public`) is public since 2026-12-07**; work happens on the local branch `public`. The history before that stays in the private `shile-private` (remote `origin`, local `main`), locked since 2026-12-08: only for looking back. How to send changes to the public one: Phase 7 task 8, "Later changes".
 
 **Back returns to search results, and searching from Home: built 2026-12-08, waiting for the owner to try them** (§10, §5, DESIGN.md "Search"). All tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox (`APPDATA` pointed at a scratch folder): from Home with the index off (the card) and on; scrolled results, a folder opened, Back (same scroll, folder selected), a folder deleted meanwhile (gone from the results), Forward, the Back menu's line; a filter typed in the opened folder before Back; a Ctrl+F filter and a subfolder search come back to; New folder refused in Home's results; Escape; side by side. Not tried: Ctrl+V in Home's results (the same check as New folder's), "Open file location" then Back, a tag's filter, `content:` searches, light theme.
+
+**Folded tree, draggable pane widths, default view settings: built 2026-12-08, waiting for the owner to try them** (§10, §5). Tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox: a folder 11 levels deep (folded, unfolded, tooltips), both edges dragged, double-click on the sidebar's, the preview pane dragged past the columns, side by side with a wide sidebar, the new settings, Icons as the default with one folder kept on Details. Not tried: top / bottom split, another interface size, light theme, two windows, a Windows preview (PDF) while its pane is dragged.
 
 **Next:** once the owner is happy, version 0.1.1 (its part is in `CHANGELOG.md`; the version in `Cargo.toml` isn't raised yet; publishing: §5, Updates, and Phase 7 task 8 "Later changes", only with the owner's word).
 
@@ -2714,10 +2725,10 @@ to the registry follows S6: opt-in, current user only, fully put back when turne
    repository `shile` (Shile looks for updates there), private at first, and push one parentless commit of the
    current files to it: no tags, no other branches; (4) look through it on GitHub, then the owner agrees and it's made
    public; (5) publish the version (§5, Updates). Never push the old `main` or the `phase-*` tags to the new one.
-   **Later changes:** work and commit on `main` as always and push it to `origin`. The local branch `public` holds what
-   the new repository has: add one commit of `main`'s files on top of it
-   (`git commit-tree "main^{tree}" -p public -m "..."`, then `git branch -f public <that commit>`) and, with the
-   owner's OK, `git push public public:main`. Search the files for personal details first: compare them with the names of
+   **Later changes** (changed 2026-12-08, owner): `shile-private` is finished and locked (archived on GitHub: read-only,
+   for looking back). Work and commit on the local branch `public`; with the owner's OK, `git push public public:main`.
+   The local `main` is the old history: never commit to it, push it or merge it into `public`.
+   Search the files for personal details first: compare them with the names of
    the PC's real folders and programs, which found what searching for likely words had missed.
 9. [x] **Phase sweep**: tests, review, checklist, measurements, a smaller program file, tag `phase-7`.
    *(Done 2026-12-07: all 1,448 tests pass, and 10 of the 19 `--ignored` ones (not run: the clipboard one, the network
@@ -3524,3 +3535,7 @@ them at all.
 - 2026-12-08 — **0.1.0 published** (owner's word). Next: Back returns to search results, for 0.1.1 (§12; ask the owner first).
 - 2026-12-08 — Back returns to search results (`core::navigation::left_search`, `explorer::search_return`), and the Home page has the
   search box (`explorer::search_reach`). Next: the owner tries them, then 0.1.1 (§12).
+- 2026-12-08 — The search changes committed and pushed to both repositories (owner's word). Then: the folder tree folds deep levels,
+  the sidebar and preview pane can be resized (`pane_widths`), and the default view is in Settings. Next: §12.
+- 2026-12-08 — Those three committed and pushed to the public repository (owner's word); the private one is locked, work goes on on
+  the branch `public` (Phase 7 task 8, "Later changes"). Next: §12.

@@ -330,7 +330,7 @@ impl Render for SettingsPage {
             .id("settings-page")
             .size_full()
             // In the first side of a split window, the sidebar sits at the left (DESIGN.md).
-            .pl(role.sidebar_room(false))
+            .pl(role.sidebar_room(false, window, cx))
             .bg(c.bg)
             // The same top edge as a folder view's toolbar, so the active tab joins it.
             .border_t_1()

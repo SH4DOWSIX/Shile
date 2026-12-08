@@ -618,8 +618,9 @@ impl Render for ExplorerView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = *cx.colors();
         let home = self.shows_home_page();
-        let show_preview =
-            self.shows_list() && preview_pane::shows(self, window, cx) && !self.role().is_split();
+        let preview_width = (self.shows_list() && !self.role().is_split())
+            .then(|| preview_pane::width(self, window, cx))
+            .flatten();
         let view = v_flex()
             .id("explorer")
             .key_context(EXPLORER)
@@ -659,7 +660,7 @@ impl Render for ExplorerView {
         };
         // The toolbar spans the side; in the first side, the sidebar sits beneath it, in the room
         // left at the left of the page (or list) and the status bar.
-        let sidebar_room = self.role().sidebar_room(true);
+        let sidebar_room = self.role().sidebar_room(true, window, cx);
         if home {
             return view.child(toolbar::render(self, cx)).child(
                 v_flex()
@@ -737,8 +738,8 @@ impl Render for ExplorerView {
                         .min_h_0()
                         .items_stretch()
                         .child(items)
-                        .when(show_preview, |this| {
-                            this.child(preview_pane::render(self, window, cx))
+                        .when_some(preview_width, |this, width| {
+                            this.child(preview_pane::render(self, width, window, cx))
                         }),
                 )
                 .children(tray::shelf(self, cx))

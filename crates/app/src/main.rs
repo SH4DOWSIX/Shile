@@ -32,6 +32,7 @@ mod opened;
 mod opener;
 mod operations;
 mod pane;
+mod pane_widths;
 mod places;
 mod previews;
 mod recent_files;

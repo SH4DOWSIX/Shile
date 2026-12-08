@@ -66,10 +66,19 @@ impl IconSize {
 
     /// The name of the named size this is nearest to (for the status bar and the menu's tick).
     pub fn name(self) -> &'static str {
+        self.nearest().1
+    }
+
+    /// The named size this is nearest to.
+    pub fn nearest_named(self) -> Self {
+        self.nearest().0
+    }
+
+    fn nearest(self) -> (Self, &'static str) {
         Self::NAMED
-            .iter()
+            .into_iter()
             .min_by_key(|(size, _)| size.0.abs_diff(self.0))
-            .map_or("Medium", |(_, name)| name)
+            .unwrap_or((Self::DEFAULT, "Medium"))
     }
 }
 

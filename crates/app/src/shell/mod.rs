@@ -59,6 +59,7 @@ use gpui::{
 use gpui_component::{h_flex, v_flex};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use shile_core::Place;
+use shile_core::pane_widths::SidePane;
 use shile_core::session::{StartTab, WorkspaceId};
 use shile_core::split::{SplitLayout, SplitMode};
 use shile_platform::window_frame;
@@ -480,6 +481,7 @@ impl Shell {
     fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let pane = self.pane_in_use()?;
         let editing = self.sidebar_editing(cx);
+        let width = crate::pane_widths::sidebar(window, cx);
         let bottom =
             crate::workspaces::menu::picker(cx.entity().downgrade(), self.workspace, window, cx);
         if let Some(view) = pane.read(cx).active_folder() {
@@ -493,6 +495,7 @@ impl Shell {
                     &explorer::sidebar_menus(view, editing.on_rename.clone()),
                     &editing,
                     bottom,
+                    width,
                     cx,
                 )
                 .into_any_element(),
@@ -522,6 +525,7 @@ impl Shell {
                 &None,
                 &editing,
                 bottom,
+                width,
                 cx,
             )
             .into_any_element(),
@@ -548,7 +552,7 @@ impl Render for Shell {
         // The sidebar's width, which the first side leaves free under its toolbar.
         let scale = metrics::Scaled::of(window);
         let lead = if sidebar.is_some() {
-            scale.px(metrics::SIDEBAR_WIDTH)
+            scale.px(crate::pane_widths::sidebar(window, cx))
         } else {
             px(0.)
         };
@@ -686,6 +690,7 @@ impl Render for Shell {
                                 this.border_t_1().border_color(c.border)
                             })
                             .child(sidebar)
+                            .child(crate::pane_widths::edge(SidePane::Sidebar))
                     })),
             )
             // The operations' cards, over the lists but under the palette.

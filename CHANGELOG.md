@@ -10,6 +10,11 @@ Only `### headings`, `- points` (each on one line) and plain lines are shown.
 - Back and Forward return to your search results, just as you left them, or to a folder you had filtered
 - Search the whole PC straight from the Home page
 
+### Sidebar, preview pane and views
+- Drag the edge of the sidebar or the preview pane to make it wider or narrower; double-click for the usual width
+- The folder tree stays readable however deep you go: the folders in between fold into one row
+- Choose in Settings how folders show unless you changed them: details or icons, picture size and grouping
+
 ## 0.1.0
 
 The first version of Shile, a fast, careful file manager for Windows 10 and 11. Here's what it can do.

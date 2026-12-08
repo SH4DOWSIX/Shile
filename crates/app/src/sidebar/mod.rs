@@ -152,7 +152,8 @@ pub fn drive_icon(kind: DriveKind) -> Icon {
 /// settings page); `visibility` says whether the tree shows hidden folders; `on_menu` shows a
 /// row's right-click menu. The Home row comes
 /// first, then the sections in the user's order, without the ones they hid ([`sections`]);
-/// `bottom` goes in the strip fixed at the bottom.
+/// `bottom` goes in the strip fixed at the bottom; `width` is how wide it all is
+/// ([`crate::pane_widths`]).
 #[allow(clippy::too_many_arguments)]
 pub fn render(
     current: Option<&Place>,
@@ -162,6 +163,7 @@ pub fn render(
     on_menu: &OnMenu,
     editing: &Editing,
     bottom: AnyElement,
+    width: gpui::Rems,
     cx: &App,
 ) -> impl IntoElement + use<> {
     let c = *cx.colors();
@@ -225,7 +227,7 @@ pub fn render(
         .children(items);
     v_flex()
         .flex_none()
-        .w(metrics::SIDEBAR_WIDTH)
+        .w(width)
         .h_full()
         .bg(c.bg)
         .border_r_1()

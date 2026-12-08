@@ -16,34 +16,35 @@ use std::time::SystemTime;
 
 use gpui::{
     AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _,
+    Rems, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _,
 };
 use gpui_component::{h_flex, v_flex};
 use shile_core::cloud::CloudStatus;
 use shile_core::details::{self, Subject, Totals};
 use shile_core::loader::Status;
+use shile_core::pane_widths::SidePane;
 use shile_core::{Attributes, Entry, EntryKind, format};
 use shile_ui::components::{BigIcon, BigIconKind};
 use shile_ui::{ActiveColors as _, Colors, fonts, metrics};
 
 use super::preview_content::{self, FolderState, Found, Shown};
 use super::{ExplorerView, archive_contents, columns};
-use crate::{settings, strings};
+use crate::{pane_widths, settings, strings};
 
 /// Flips "show the preview pane" (toolbar button, Alt+P).
 pub fn toggle(cx: &mut App) {
     settings::update(cx, |s| s.hide_preview_pane = !s.hide_preview_pane);
 }
 
-/// Whether the pane is drawn beside `view`'s list: the user wants it, and the window has room for
-/// it beside the sidebar and the list's columns (the folder's own, if it has them).
-pub fn shows(view: &ExplorerView, window: &Window, cx: &App) -> bool {
+/// How wide the pane is drawn beside `view`'s list ([`pane_widths`]). `None` if the user doesn't
+/// want it, or the window has no room for it beside the sidebar and the list's columns (the
+/// folder's own, if it has them).
+pub fn width(view: &ExplorerView, window: &Window, cx: &App) -> Option<Rems> {
+    if settings::current(cx).hide_preview_pane {
+        return None;
+    }
     let list = columns::min_list_width(&view.column_layout(cx));
-    let room_needed = metrics::to_px(
-        metrics::SIDEBAR_WIDTH + metrics::PREVIEW_WIDTH + list,
-        window,
-    );
-    !settings::current(cx).hide_preview_pane && window.viewport_size().width >= room_needed
+    pane_widths::preview(list, window, cx)
 }
 
 /// One detail row: a label and its value, which may be written in the mono font.
@@ -86,9 +87,10 @@ struct Description {
     details: Vec<Detail>,
 }
 
-/// Draws the pane for `view`.
+/// Draws the pane for `view`, `width` wide, with the strip that drags its edge.
 pub fn render(
     view: &ExplorerView,
+    width: Rems,
     window: &Window,
     cx: &mut Context<ExplorerView>,
 ) -> impl IntoElement + use<> {
@@ -116,11 +118,9 @@ pub fn render(
             preview_content::render_live(slot, file, status, &c)
         }
     };
-    v_flex()
+    let pane = v_flex()
         .id("preview-pane")
-        .flex_none()
-        .w(metrics::PREVIEW_WIDTH)
-        .h_full()
+        .size_full()
         .overflow_y_scroll()
         .p(metrics::PREVIEW_PADDING)
         .gap(dp(14.))
@@ -152,7 +152,14 @@ pub fn render(
                 .flex_none()
                 .gap(dp(8.))
                 .children(description.details.into_iter().map(|d| detail_row(d, &c))),
-        )
+        );
+    div()
+        .relative()
+        .flex_none()
+        .w(width)
+        .h_full()
+        .child(pane)
+        .child(pane_widths::edge(SidePane::Preview))
 }
 
 /// Works out what to say about the view's selection (or its folder, or the tag shown).

@@ -264,3 +264,66 @@ fn forgetting_the_reveal_closes_only_what_it_opened() {
     assert!(tree.is_expanded(&loc("C:\\")), "opened by hand");
     assert!(!tree.is_expanded(&loc("C:\\Users")));
 }
+
+/// Reveals `path` in `tree`, where every folder on the way also holds a folder "other".
+fn revealed(tree: &mut FolderTree, path: &str) {
+    let current = loc(path);
+    let on_the_way: Vec<Location> =
+        std::iter::successors(Some(current.clone()), Location::parent).collect();
+    for folder in tree.reveal(&current) {
+        let next = on_the_way
+            .iter()
+            .find(|l| l.parent().is_some_and(|p| p.same_folder(&folder)))
+            .map(Location::name)
+            .unwrap();
+        tree.loaded(&folder, Ok(vec![Entry::dir(next), Entry::dir("other")]));
+    }
+}
+
+#[test]
+fn deep_down_the_levels_in_between_are_folded() {
+    let (mut tree, c) = (FolderTree::new(), loc("C:\\"));
+    revealed(&mut tree, r"C:\a\b\c\d");
+    assert!(tree.fold(&c).is_none(), "four levels still fit");
+    revealed(&mut tree, r"C:\a\b\c\d\e\f\g");
+    let fold = tree.fold(&c).unwrap();
+    assert_eq!((fold.count, fold.open), (4, false));
+    assert_eq!(fold.above(), &loc(r"C:\a\b\c\d"));
+    assert_eq!(
+        names(&tree.rows(&c, &shown())),
+        [(1, "e"), (2, "f"), (3, "g"), (3, "other"), (2, "other")]
+    );
+    assert!(tree.fold(&loc("D:\\")).is_none(), "only on its own drive");
+    // A click shows them all, another folds them again.
+    tree.toggle_fold();
+    let rows = tree.rows(&c, &shown());
+    assert_eq!(names(&rows)[..2], [(1, "a"), (2, "b")]);
+    assert!(rows.iter().any(|r| r.depth == 7 && r.name == "g"));
+    tree.toggle_fold();
+    assert_eq!(tree.rows(&c, &shown()).len(), 5);
+    // Closing the drive hides everything.
+    tree.toggle(&c);
+    assert!(tree.fold(&c).is_none());
+    assert!(tree.rows(&c, &shown()).is_empty());
+}
+
+#[test]
+fn the_fold_stays_put_while_moving_just_below_it() {
+    let mut tree = FolderTree::new();
+    let above = |tree: &FolderTree| tree.fold(&loc("C:\\")).map(|f| f.above().to_string());
+    revealed(&mut tree, r"C:\a\b\c\d\e");
+    assert_eq!(above(&tree).as_deref(), Some(r"C:\a\b"));
+    for nearby in [r"C:\a\b\c\d\e\f\g", r"C:\a\b\c\other"] {
+        revealed(&mut tree, nearby);
+        assert_eq!(above(&tree).as_deref(), Some(r"C:\a\b"), "{nearby}");
+    }
+    // Too far below: it starts again from further down.
+    revealed(&mut tree, r"C:\a\b\c\d\e\f\g\h");
+    assert_eq!(above(&tree).as_deref(), Some(r"C:\a\b\c\d\e"));
+    // Back up above it, or nowhere: worked out afresh.
+    revealed(&mut tree, r"C:\a\b\c");
+    assert_eq!(above(&tree), None);
+    revealed(&mut tree, r"C:\a\b\c\d\e");
+    tree.forget_reveal();
+    assert_eq!(above(&tree), None);
+}

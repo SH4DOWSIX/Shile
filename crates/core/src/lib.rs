@@ -44,6 +44,7 @@ pub mod log_file;
 pub mod measure;
 pub mod navigation;
 pub mod network;
+pub mod pane_widths;
 pub mod places;
 pub mod preview_host;
 pub mod properties;

@@ -149,6 +149,8 @@ pub fn split_tooltip(split: Option<&str>, switch: Option<&str>) -> String {
     }
     text
 }
+/// Tooltip of the sidebar's and the preview pane's edge.
+pub const PANE_EDGE_TOOLTIP: &str = "Drag to resize, double-click for the usual width";
 /// The divider's tooltip.
 pub const DIVIDER_TOOLTIP: &str = "Drag to resize, double-click to make both sides equal";
 
@@ -442,6 +444,14 @@ pub const SIDEBAR_NETWORK: &str = "Network";
 /// Under an open folder in the sidebar's tree whose folders couldn't be read.
 pub fn tree_failed(reason: &str) -> String {
     format!("Can't open: {reason}")
+}
+/// The folder tree's row for the folders above, while they're folded away or (`open`) showing.
+pub fn tree_fold(count: usize, open: bool) -> String {
+    if open {
+        format!("Fold {count} folders")
+    } else {
+        format!("\u{2026} {count} folders above")
+    }
 }
 /// Under FAVORITES when the user has removed every favorite.
 pub fn favorites_empty(key: Option<&str>) -> String {

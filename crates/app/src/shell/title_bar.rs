@@ -122,7 +122,7 @@ fn app_mark(window: &Window, cx: &App) -> impl IntoElement {
     let size = metrics::to_px(LOGO_SIZE, window);
     h_flex()
         .flex_none()
-        .w(metrics::SIDEBAR_WIDTH)
+        .w(crate::pane_widths::sidebar(window, cx))
         .gap(dp(8.))
         .px(dp(14.))
         // The name is centred beside the logo (see `NAME_DROP`).

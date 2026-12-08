@@ -9,9 +9,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::Rems;
+use gpui::{App, Rems, Window};
 use shile_core::split::SplitMode;
-use shile_ui::metrics;
 
 /// What a side is doing in the window's layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,9 +44,9 @@ impl SideRole {
     /// sidebar. The first side always leaves it beside a folder view; beside the settings page only
     /// while split (a window with one side shows the settings page without the sidebar). This must
     /// agree with when the shell draws the sidebar ([`crate::shell`]).
-    pub fn sidebar_room(self, folder_view: bool) -> Rems {
+    pub fn sidebar_room(self, folder_view: bool, window: &Window, cx: &App) -> Rems {
         if self.first && (folder_view || self.is_split()) {
-            metrics::SIDEBAR_WIDTH
+            crate::pane_widths::sidebar(window, cx)
         } else {
             Rems::ZERO
         }

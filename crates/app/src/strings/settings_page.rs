@@ -117,6 +117,24 @@ pub const SETTING_PREVIEW_PANE_ABOUT: &str = "Shows the selected item at the rig
 pub const SETTING_FOLDER_SIZES: &str = "Folder sizes";
 /// Its description.
 pub const SETTING_FOLDER_SIZES_ABOUT: &str = "In the Size column. Not on network drives.";
+/// Setting: the default layout (its choices are the View menu's).
+pub const SETTING_LAYOUT: &str = "Show folders as";
+/// Under it.
+pub const SETTING_LAYOUT_ABOUT: &str = "Folders you changed yourself keep their own view.";
+/// Finds it too.
+pub const SETTING_LAYOUT_KEYWORDS: [&str; 5] = ["view", "layout", "default", "grid", "list"];
+/// Setting: the default picture size.
+pub const SETTING_ICON_SIZE: &str = "Picture size";
+/// Under it.
+pub const SETTING_ICON_SIZE_ABOUT: &str = "In folders shown as icons.";
+/// Finds it too.
+pub const SETTING_ICON_SIZE_KEYWORDS: [&str; 4] = ["icons", "thumbnails", "default", "view"];
+/// Setting: the default grouping (its choices are the View menu's).
+pub const SETTING_GROUP: &str = "Group folders by";
+/// Under it.
+pub const SETTING_GROUP_ABOUT: &str = "Puts headings in the list, such as one for each type.";
+/// Finds it too.
+pub const SETTING_GROUP_KEYWORDS: [&str; 4] = ["grouping", "headings", "default", "view"];
 /// Setting (the default sort order; its choices are the `SORT_*` below).
 pub const SETTING_SORT: &str = "Sort folders by";
 /// Its description.

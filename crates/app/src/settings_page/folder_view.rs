@@ -1,12 +1,14 @@
 //! The settings page's "Folders" card (in Files and folders): opening folders inside the list, and
-//! the view every folder starts with: its sort order and columns. Folders the user sorted or whose
-//! columns they changed keep their own view ([`crate::folder_views`]); the last row counts them and
+//! the view every folder starts with: its layout, picture size, sort order, grouping and columns.
+//! Folders the user changed themselves keep their own view ([`crate::folder_views`]); the last row counts them and
 //! can forget them all.
 
 use gpui::{App, ParentElement as _, Styled as _};
 use gpui_component::{Disableable as _, h_flex};
 use shile_core::columns::ColumnLayout;
+use shile_core::grouping::GroupBy;
 use shile_core::sort::{SortKey, SortOrder};
+use shile_core::view_layout::{IconSize, Layout};
 
 use super::controls::{Choice, button, note, switch};
 use super::item::{Item, Reset};
@@ -30,8 +32,8 @@ const SORT_CHOICES: [(SortKey, bool, &str); 14] = [
     (SortKey::Attributes, true, strings::SORT_ATTRIBUTES_DOWN),
 ];
 
-/// The group's settings.
-pub(super) fn items() -> Vec<Item> {
+/// The default sort order.
+fn sort_item() -> Item {
     let sort = Choice {
         title: strings::SETTING_SORT,
         choices: SORT_CHOICES
@@ -42,7 +44,59 @@ pub(super) fn items() -> Vec<Item> {
         get: |s| SortOrder::new(s.sort.key, s.sort.descending),
         set: |s, order| s.sort = order,
     };
+    sort.drop_down()
+        .about(strings::SETTING_SORT_ABOUT)
+        .keywords(&strings::SETTING_SORT_KEYWORDS)
+        .reset(Reset::new(
+            |cx| settings::current(cx).sort != SortOrder::default(),
+            |cx| settings::update(cx, |s| s.sort = SortOrder::default()),
+        ))
+}
+
+/// The group's settings.
+pub(super) fn items() -> Vec<Item> {
+    let layout = Choice {
+        title: strings::SETTING_LAYOUT,
+        choices: vec![
+            (Layout::Details, strings::LAYOUT_DETAILS.into()),
+            (Layout::Icons, strings::LAYOUT_ICONS.into()),
+        ],
+        // The column view is never the default (see `folder_views::layout_for`).
+        get: |s| match s.layout {
+            Layout::Icons => Layout::Icons,
+            Layout::Details | Layout::Columns => Layout::Details,
+        },
+        set: |s, layout| s.layout = layout,
+    };
+    let icon_size = Choice {
+        title: strings::SETTING_ICON_SIZE,
+        choices: IconSize::NAMED
+            .map(|(size, name)| (size, name.into()))
+            .to_vec(),
+        // A size between two named ones reads as the nearest, as in the View menu.
+        get: |s| s.icon_size.nearest_named(),
+        set: |s, size| s.icon_size = size,
+    };
+    let group_by = Choice {
+        title: strings::SETTING_GROUP,
+        choices: GroupBy::ALL.map(|g| (g, g.label().into())).to_vec(),
+        get: |s| s.group_by,
+        set: |s, group| s.group_by = group,
+    };
     vec![
+        layout
+            .side_by_side()
+            .about(strings::SETTING_LAYOUT_ABOUT)
+            .keywords(&strings::SETTING_LAYOUT_KEYWORDS),
+        icon_size
+            .drop_down()
+            .about(strings::SETTING_ICON_SIZE_ABOUT)
+            .keywords(&strings::SETTING_ICON_SIZE_KEYWORDS),
+        sort_item(),
+        group_by
+            .drop_down()
+            .about(strings::SETTING_GROUP_ABOUT)
+            .keywords(&strings::SETTING_GROUP_KEYWORDS),
         switch(
             strings::EXPAND_FOLDERS_IN_LIST,
             |s| s.expand_folders_in_list,
@@ -52,13 +106,6 @@ pub(super) fn items() -> Vec<Item> {
         .about(strings::SETTING_EXPAND_FOLDERS_ABOUT)
         .keywords(&strings::SETTING_EXPAND_FOLDERS_KEYWORDS)
         .key(keymap::ToggleExpandFolders),
-        sort.drop_down()
-            .about(strings::SETTING_SORT_ABOUT)
-            .keywords(&strings::SETTING_SORT_KEYWORDS)
-            .reset(Reset::new(
-                |cx| settings::current(cx).sort != SortOrder::default(),
-                |cx| settings::update(cx, |s| s.sort = SortOrder::default()),
-            )),
         Item::new(strings::SETTING_COLUMNS)
             .about(strings::SETTING_COLUMNS_ABOUT)
             .control(|_, cx| {

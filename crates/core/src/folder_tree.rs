@@ -10,6 +10,11 @@
 //! - Any listing the app happens to read (the folder on screen, say) can refresh the tree through
 //!   [`FolderTree::listing_seen`], which keeps it current without listing twice.
 //!
+//! - **Folding** (owner, 2026-12-08): when the folder revealed is deep, the levels between the drive
+//!   and the last few are folded away ([`Fold`]), so the tree starts again at the left and names
+//!   stay readable. It starts from the same folder while the user moves around just below it, so
+//!   rows don't shift at every click.
+//!
 //! Only folders (and links to folders) are kept. Which ones show follows the [`Visibility`]
 //! switches, so hidden folders show in the tree exactly when they show in the list.
 
@@ -79,10 +84,62 @@ pub struct TreeRow {
     pub error: Option<FsError>,
 }
 
+/// How many levels show above the current folder when those before them are folded.
+const LEVELS_ABOVE: usize = 2;
+/// The fewest levels worth folding.
+const FOLD_AT_LEAST: usize = 2;
+/// How many levels from where the tree starts again the current folder can be before it's folded
+/// afresh.
+const DEEPEST_BELOW_FOLD: usize = 5;
+
+/// The levels between a drive and where the tree starts again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fold {
+    /// The folder the tree starts again from.
+    top: Location,
+    /// The folder `top` is in: the last one folded.
+    above: Location,
+    /// How many folders are folded.
+    pub count: usize,
+    /// The user clicked to see them: nothing is folded for now.
+    pub open: bool,
+}
+
+impl Fold {
+    /// The last folder folded (its path names them all).
+    pub fn above(&self) -> &Location {
+        &self.above
+    }
+
+    /// The fold for the folder at `path` (from its root down, itself last), or `None` if it isn't
+    /// deep enough.
+    fn new(path: &[Location]) -> Option<Self> {
+        // Without the root (its own row always shows), the levels above and the folder itself.
+        let count = path.len().checked_sub(LEVELS_ABOVE + 2)?;
+        if count < FOLD_AT_LEAST {
+            return None;
+        }
+        Some(Self {
+            top: path.get(count + 1)?.clone(),
+            above: path.get(count)?.clone(),
+            count,
+            open: false,
+        })
+    }
+
+    /// Whether the tree can go on starting from the same folder for the folder at `path`.
+    fn still_fits(&self, path: &[Location]) -> bool {
+        path.iter()
+            .position(|l| l.same_folder(&self.top))
+            .is_some_and(|at| (2..=DEEPEST_BELOW_FOLD).contains(&(path.len() - at)))
+    }
+}
+
 /// The tree's state for every folder it has seen.
 #[derive(Clone, Debug, Default)]
 pub struct FolderTree {
     nodes: HashMap<String, Node>,
+    fold: Option<Fold>,
 }
 
 /// Windows names ignore case, so the tree does too.
@@ -134,6 +191,10 @@ impl FolderTree {
             above.push(location);
         }
         above.reverse();
+        let path: Vec<Location> = above.iter().chain([current]).cloned().collect();
+        if !self.fold.as_ref().is_some_and(|f| f.still_fits(&path)) {
+            self.fold = Fold::new(&path);
+        }
         let keep: Vec<String> = above.iter().map(key).collect();
         self.close_revealed_except(&keep);
         let mut to_list = Vec::new();
@@ -154,6 +215,7 @@ impl FolderTree {
 
     /// Closes every folder a reveal opened (the current folder isn't in the tree any more).
     pub fn forget_reveal(&mut self) {
+        self.fold = None;
         self.close_revealed_except(&[]);
     }
 
@@ -213,10 +275,40 @@ impl FolderTree {
         }
     }
 
+    /// The levels folded below `root` (or that could be, while the user has them open).
+    pub fn fold(&self, root: &Location) -> Option<&Fold> {
+        self.fold
+            .as_ref()
+            .filter(|fold| fold.top.root() == root.root() && self.is_expanded(root))
+    }
+
+    /// Shows the folded levels, or folds them again.
+    pub fn toggle_fold(&mut self) {
+        if let Some(fold) = &mut self.fold {
+            fold.open = !fold.open;
+        }
+    }
+
     /// The rows below `root` while it's open, in drawing order: each open folder's subfolders
-    /// directly under it.
+    /// directly under it. With levels folded, only the folder the tree starts again from and what's
+    /// below it.
     pub fn rows(&self, root: &Location, visibility: &Visibility) -> Vec<TreeRow> {
         let mut out = Vec::new();
+        if let Some(fold) = self.fold(root).filter(|fold| !fold.open) {
+            let arrow = self.arrow(&fold.top, visibility);
+            out.push(TreeRow {
+                location: fold.top.clone(),
+                name: fold.top.name(),
+                depth: 1,
+                arrow: arrow.clone(),
+                is_link: false,
+                error: self.error(&fold.top),
+            });
+            if arrow == Arrow::Open {
+                self.push_rows(&fold.top, 2, visibility, &mut out);
+            }
+            return out;
+        }
         self.push_rows(root, 1, visibility, &mut out);
         out
     }
