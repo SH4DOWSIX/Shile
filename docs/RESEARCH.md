@@ -95,6 +95,19 @@ Read from Arke's source (commit `fff996f`, 2026-12-05) to plan Phase 5. Ideas on
 | **Optional admin service** (`indexd/`) | Installed with a UAC prompt as a demand-started Windows service (copied to Program Files, privileges stripped, only named users may start it, named pipe with checks). Reads the NTFS master file table directly (whole drive listed in ~10 s for 4 M files) and follows the change journal, so changes made while Arke was closed are caught up at start; a journal that has wrapped forces a rebuild. Never resizes the journal. Hides other users' profile folders. | Our Phase 8. Writes under HKLM (a service), so needs an S6 decision. |
 | **Subfolder search** (`core/search.rs`) | Breadth-first walk feeding a fuzzy matcher (nucleo) on a coordinator thread; top N sent to the UI; generation numbers drop stale results. Several folders at once on a file server. Hidden items skipped by default. | Our Phase 5 task 2. |
 
+**Keeping the list current, looked at again 2026-12-08** (commit `7676050`, 0.12.1), for PLAN.md's "Quiet index":
+- **Without its service**, Arke reads the drives again only once the list is over 24 hours old (also while
+  running), and otherwise watches folders. Changes made while it was closed can be missing until then.
+- **With it**, it resumes from a saved change journal position; the service starts on demand and ends after 5 idle
+  minutes. A journal is 32 MB by default, about a day of normal use (a few hours on a busy drive); closed for
+  longer, the list is rebuilt. Windows can enlarge a journal but never shrink it, so leave its size alone.
+- **Saving**: a small checkpoint (changes since the build, and journal positions) at 20,000 changes or every 10
+  minutes, and on quitting; the whole list only when rebuilt or merged.
+- **Background**: "keep running" and the tray icon are on by default, starting with Windows is off. With no window
+  it frees its picture caches and lowers its memory priority and power use; it doesn't force its memory out.
+- **No administrator rights**: only its tests use `FSCTL_READ_UNPRIVILEGED_USN_JOURNAL`, to wait for a change.
+  Whether its records are enough to follow changes isn't answered there.
+
 **The search box** (`app/explorer/scope.rs`): one box, three scopes: this folder (the live
 filter), subfolders, this PC (Ctrl+F, Ctrl+Shift+F, one more key). A panel under the box picks the
 scope and shows filter chips; the chips edit the typed text, so typing and clicking are one model.

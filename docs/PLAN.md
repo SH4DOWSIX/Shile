@@ -1092,14 +1092,26 @@ items (`Added`, by lowercase path below the root); `apply(batch, fs, stop)` look
 found = removed; another error = kept as it was; an unknown folder is rechecked instead; nothing
 inside links or `NOT_READ`); `fold(current_as_of)` = a fresh compact list (listed items in order,
 then added ones by depth); a snapshot is a clone (the list shared)). `keeper` (`run(KeepJob,
-fs, events, rewatch, stop, report)`: one drive's life on its thread, `Timing` (gather 1 s, fold at
-20,000 changes or after 30 min, a loaded list always read again 30 s after start,
+fs, events, rewatch, stop, report)`: one drive's life on its thread, `Timing` (gather 1 s, save the
+changes every 10 min, fold at 20,000 changes, a loaded list always read again 30 s after start,
 reads ≥ 10 min apart, re-watch after 1 min, retry a failed read after 10 min); tells the app
 `Report`s: Loading / Reading(Progress) / Ready(Arc<LiveIndex>) / Current / Stale /
 Unwatched / Failed). `platform::watcher::Watcher::watch_tree` (subfolders too, 512 KB buffer;
 changes named by path below the folder). `app::search_index` now: one `watch-index` watcher;
 per drive `keep_drive` starts the drive's tree watch first, then runs the keeper with
 `WindowsFs`; `DriveState { index: Option<Arc<LiveIndex>>, status: DriveStatus }`.
+
+Saving only the changes (Quiet index task 1): `core::search::index::saved_file` (what both saved files
+share, and the only place here that writes: `write` = temp file swapped in place, `Flush::{Wait,
+Later}`; `Fingerprint` = SHA-256 of a file's bytes; `LoadError`; `Reader`). `changes_file` (`C.changes`
+beside `C.index`: what `LiveIndex` keeps beside its list; names its list by fingerprint, ends with its
+own; 16 bytes kept free for task 3's journal number and position; anything that doesn't fit is
+ignored; layout in the module comment). `keeper`: the changes every 10 min while there are new ones and
+when stopped (`save_last_changes`: not flushed, never the whole list, never part-way through a batch);
+the whole list only after a read or a fold, then the old changes file goes; a list that couldn't be
+saved leaves the old pair and is tried again after 10 min. Every save is logged (info) with its bytes
+and the drive's total since the start. `app::search_index::Stop` (the flag, and an empty report that
+wakes each keeper at once); Shile quitting stops the helpers and waits for them (GPUI: at most 200 ms).
 
 Phase 5 sweep (task 8): `core::search::contains` (`Word`: whether a name holds a typed word and
 where, ignoring case and accents; used by `matcher` for everything but the "similar" names, which
@@ -1523,7 +1535,8 @@ Based on the research in [RESEARCH.md](RESEARCH.md). **P** is the phase it lands
 | Network shares and mapped drives (never freeze the UI) | 1 / 7 |
 | OneDrive / cloud placeholders: show status, don't trigger downloads by browsing | 7 |
 | **Replace Explorer as the default** (owner wants this): Win+E, "Open folder" from other apps and folder shortcuts open Shile. It's a setting, current-user only, fully reverted when turned off (S6), with Explorer always one click away | 7 |
-| Taskbar jump list (recent/pinned folders), tray icon optional | 7 |
+| Taskbar jump list (recent/pinned folders) | 7 |
+| Keep running in the background (icon by the clock) and start with Windows: two switches, both off by default | Quiet index |
 | Installer + portable mode, update check on request only | 7 |
 
 ### Speed extras (opt-in, last)
@@ -1531,7 +1544,8 @@ Based on the research in [RESEARCH.md](RESEARCH.md). **P** is the phase it lands
 |---------|---|
 | Fast Recycle Bin (rename into `$Recycle.Bin` when provably safe) | 8 |
 | Parallel copy of many small files between SSDs | 8 |
-| NTFS MFT index service for whole-PC search | 8 |
+| Catching up from Windows' change journal instead of reading the drives again at every start | Quiet index |
+| NTFS MFT index service for whole-PC search (only if the journal can't be read without administrator rights) | 8 |
 
 ### Deliberately **not** included
 These keep the app from becoming a "geek" file manager. Any of them can be revisited if the owner
@@ -1796,6 +1810,7 @@ cannot change any file, so it is safe to use daily from the start.
 | 2026-12-08 | **The folder tree folds when opened with the arrows too** (owner: it was still messy; with "Open to the current folder" off it never folded). Replaces "folders opened with the arrows alone aren't folded" above. At most four levels show below a drive or below the "folders above" row. Claude's choices: each drive folds on its own; opening another part of a drive closes what was open deeper than that elsewhere on it; closing the folder the tree starts from goes back up; the sidebar scrolls along so the clicked row stays put where it can. |
 | 2026-12-08 | **Tab styles** (owner, after seeing the mockups: all of them, and more, with the user picking one in Settings; inactive tabs always have a faint see-through fill, not only on hover). Built the same day: §12, "Tab styles task list". They go into 0.1.1, which waits for them. Claude's choices: ten styles, Classic (today's) as the default, the names, the last four styles (E6 to E9). |
 | 2026-12-08 | **A slider for how much inactive tabs' background shows** (owner), under the tab styles in Settings. Claude's choices: 0 to 100 % in steps of 5, for every style alike; 15 % is the faint look the owner had settled on and the default; 100 % is 8 % opaque, the most that keeps names readable. |
+| 2026-12-08 | **Quiet index** (owner: the search list always up to date with the least work for the drives; agreed after a look at how Arke does it, RESEARCH.md §5). Order: save only the changes; test reading Windows' change journal without administrator rights, and catch up from it if that works; then "Keep running in the background" and "Start with Windows", two switches, **both off by default**; an administrator helper only if the journal test fails and the owner still wants it. The icon by the clock shows only while background running is on (replaces "no icon near the clock", 2026-12-07, for that case). Not copied: Arke's rule of reading again only once the list is 24 hours old, as new files could be missing from results without a word. Task list in §12. |
 
 ## 11. Open questions for the owner
 
@@ -1813,7 +1828,9 @@ None at the moment.
 
 **Tab styles, and a slider for inactive tabs' background: built and pushed 2026-12-08 (owner's word)** (the task list "Tab styles" below; §10, §5, DESIGN.md "Tab styles"). Tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox: all ten styles in dark and light, at 80 % and 150 %, with Mica, crowded, left | right; top / bottom in Browser, Strip and Blocks; a tab dragged along the row (five styles); ✕ on hover (Slanted); the tiles, the slider, both reset arrows, the settings search, the page wide and narrow; the slider at 0, 50 and 100 % (four styles). **Not tried**: files dragged over a tab, a tab dragged out of its window, two windows. Known: in dark, with the slider from about half way, inactive tabs are as light as or lighter than the open one in the styles whose open tab is `surface` (Classic, Browser, Slanted, Blocks). E6 to E9 (Outline, Solid, Slanted, Blocks) are in; the owner was asked whether all four stay and hasn't said.
 
-**Next: the owner updates from 0.1.0 to 0.1.1 inside Shile** (Settings ▸ About), the first real update, and says how it went.
+**Next to build: the quiet index, task 3** (task list "Quiet index" below). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
+
+**Also waiting: the owner updates from 0.1.0 to 0.1.1 inside Shile** (Settings ▸ About), the first real update, and says how it went.
 
 **0.1.1 is published** (owner's word, 2026-12-08), built on GitHub from commit `439f966`, tag `v0.1.1` (in that repository only). Checked without signing in: the newest version's answer Shile asks for, and both downloads (same fingerprints as the build's). Not tried by Claude: running the installer, and the update inside Shile. A problem found now needs a 0.1.2.
 
@@ -2020,6 +2037,113 @@ before task 5 too); nothing is lost.
 Fixed 2026-12-03 (owner report): the address bar reaches the window's left edge again, as in the
 mockup, in every split layout (§10). Checked by script with screenshots: one side, left | right
 (divider drag still lands under the mouse), top / bottom, settings page in the left side.
+
+### Quiet index task list — work through in order
+Agreed with the owner 2026-12-08 (§10). **Goal:** whole-PC search always current, with as little reading and
+writing as possible. One task per conversation is about right. Today (§5.1 "Keeping it current"): every start
+reads every covered drive again after 30 s and saves its whole list; while running, a drive with any change has
+its whole list saved every 30 minutes (about 130 MB for 3.3 M items on all drives). The wear is small; the gain
+is quieter hard drives and a list that's current sooner.
+
+1. [ ] **Save only the changes** (`core::search::index`).
+   - A small file beside each list (`C.changes`) holds what `LiveIndex` keeps beside its list: gone, updated,
+     added. It names the exact list it belongs to; one that doesn't match, or is damaged, is ignored. Checked on
+     loading as strictly as `store` does, and swapped in place the same way.
+   - Written about every 10 minutes if something changed, and when Shile closes (bounded: closing never waits
+     noticeably; a list stopped part-way through a batch is never saved, as now).
+   - The whole list is written only after a full read, or once many changes have piled up (the 20,000 of
+     `Timing::fold_at`; drop the 30-minute fold). Order matters: new list first, then the old changes file goes.
+   - Leave room in the file's format for task 3's journal position. "Rebuild now", turning the index off and
+     uninstalling treat the new file like the list (check `shile.iss`, which deletes only files Shile makes).
+   - **Limit:** the read at each start, and its save, stay until task 3.
+   - Log how many bytes are written, and measure an hour's use before and after.
+
+2. [x] **Test: the change journal without administrator rights** (2026-12-08: **good enough**, see the result) (a measuring program in `platform/examples`,
+   nothing in the app). **Read only: never create, resize or delete a journal.** Run it not elevated, on real
+   NTFS drives, with a sandbox folder for the changes. `FSCTL_READ_UNPRIVILEGED_USN_JOURNAL` on a handle to the
+   drive's root is the way in; Arke's tests use it, but only to notice that something changed. To find out:
+   - Can the journal's number, its oldest and its newest position be had without administrator rights?
+   - Do records carry names, the item's ID and its folder's ID? For which items are they missing?
+   - Can a folder's ID be turned into its path (`OpenFileById`)? How fast, for 10,000 and 100,000 records?
+   - Are all of these seen: create, write, delete, rename, move between folders, a folder moved in with its
+     contents, a folder deleted with its contents, a hard link?
+   - If names are missing but folder IDs are there, is listing those folders again enough?
+   - How far back does each drive's journal reach? Does every internal drive have one? Windows 10 as well as 11?
+   - **Result to write here:** good enough or not, with the numbers. **Not good enough:** skip task 3, tell the
+     owner, and go on with task 4. Say plainly then that each start of Shile still reads the drives once.
+
+   **Result (2026-12-08, Windows 11, not elevated, internal NTFS drives): good enough, go on with task 3.**
+   Program: `cargo run -p shile-platform --example change_journal -- [--catch-up <minutes>] <sandbox> [letters…]`.
+   - On a handle to the drive's root (`C:\`, attributes access is enough) `FSCTL_QUERY_USN_JOURNAL` gives the
+     journal's number and positions, and `FSCTL_READ_UNPRIVILEGED_USN_JOURNAL` its records. Not on `\.\C:`.
+   - **Names are always missing** (every one of 12 million records). The item's ID, its folder's ID, the reason and
+     the time are always there. So the folders are looked at again instead.
+   - **The rule that works**: (1) each folder ID that still opens (`OpenFileById`, then its path) is listed again and
+     compared with the list, its own date too; (2) each item made, renamed or given a hard link (reasons create,
+     rename, hard link) that still opens is rechecked with everything inside. (2) is needed: a folder that took over
+     another's name looks the same in its folder's listing.
+   - **Tried for real** (read the drive, change things, catch up from records alone, compare with a fresh read): every
+     internal drive over 15 minutes, millions of items: **nothing missing, nothing extra**. With folders swapping names,
+     deleted and made again, renamed twice, moved with contents, a parent renamed after a change inside, a hard link,
+     upper and lower case, and 30,000 files made, a third deleted, a third in renamed folders. Only differences: 14
+     sizes or dates on C:, of files another program holds open (the journal says nothing more until they're closed)
+     and of folders that can't be opened by ID. The weekly full read puts those right.
+   - **Speed** (debug build, optimised core): C: 117,523 records in 7.3 s (3.4 s of it 32,500 IDs), against 8.1 s for
+     a full read with the disk cache warm (11 to 17 s in the app at background priority); 5,816 records in 1.3 s;
+     2,879 on another drive in 0.8 s; nothing new 0.01 to 0.3 s. So **past roughly 100,000 records a full read is as quick**:
+     that's the "too many changes" limit. Newest 100,000 records: at most 4,214 folders, 0.28 s to turn into paths.
+   - Errors by ID: 0x80070057 = gone (its own folder's record covers it); 0x80070005 = not allowed (system folders the
+     index can't list either, and Windows' own folder for items being deleted): safe to skip.
+   - A wrong journal number gives 0x80070057 and a dropped position 0x8007049D, but **a position ahead of the newest
+     gives no error and no records: compare it with the newest position ourselves**.
+   - **Every drive has a journal.** C: reached back 2.4 hours (busy with building and testing), quiet
+     drives months to years. So after a night C: may often need a full read unless task 4's switch is on. A
+     journal can be far bigger than usual (1.2 GB, 11 million records, 22 s to read in full): always count from the saved position, and give up
+     early rather than read that much.
+   - Not tried: Windows 10, ReFS (its IDs are longer; treat as "no journal"), a PC where the journal is off.
+
+3. [ ] **Catch up from the journal** (only if task 2 says yes). `platform` reads the journal behind a neutral
+   type; `core`'s keeper decides, tested with a fake journal.
+   - The journal's number and position are saved with the list. The position is taken **before** a read begins,
+     and a saved one never goes past what has been applied. Replaying too much does no harm, since every change
+     is checked against the disk; replaying too little loses files.
+   - At start: the drive's watch first, then the journal's newest position, then everything from the saved
+     position up to it, as a `ChangeBatch`. Then the list is `Current`, with no read.
+   - Changes the watch lost (`Overflow`, watching stopped) are caught up the same way instead of by a read.
+   - **Reads the drive as today whenever in doubt**: no journal or not NTFS, another journal number, the saved
+     position already dropped or ahead of the newest, any record that can't be placed safely, too many changes.
+   - A full read once a week anyway, for changes the journal never saw (another system writing to the drive).
+   - Tests: each of those cases, a crash between the saves, a folder renamed twice, a deleted folder's contents.
+     Check for real: close Shile, make changes in a sandbox, start it, and find them without a read in the log.
+
+4. [ ] **Keep running in the background** (Settings ▸ Start-up, off by default). Show the owner the wording and
+   the icon's menu before building.
+   - Closing the last window leaves Shile running with an icon by the clock. Click: the window comes back as a
+     normal start would open it. Right-click: Open Shile, Quit Shile. The icon comes back if Explorer restarts.
+     A "Quit Shile" command in the palette too. Turning the switch off with no window open can't happen; with
+     one open, the icon goes.
+   - The first time a window closes this way, say once that Shile is still running and how to quit it.
+   - With no window: pictures and other caches freed, low priority and Windows' power-saving mode, full speed
+     again as soon as a window is asked for. Nothing drawn, no network search, no timers that only serve a window.
+   - **Check what today relies on "last window closed = Shile ends"**: saving the session, waiting for file
+     operations and undo (S4), `single_instance` (`stop_listening`), one Shile handing over to the next, the
+     index's last save, sign-out and shutdown. Drives must still eject.
+   - **Installer, update and uninstall**: they wait for an open Shile and never close it. With no window to
+     close, their message must say how to quit it from the icon; the update inside Shile must really end it.
+   - Measure memory and processor use with no window over an hour, and the time to open a window against a
+     normal start. Memory must not grow with each window opened and closed.
+   - In code, call it `background` / `notification_icon`: `tray` already means the collection tray.
+
+5. [ ] **Start with Windows** (Settings ▸ Start-up, its own switch, off by default; needs task 4's, and turns it
+   on). A shortcut in the user's own Startup folder, so no registry writing (S6); it starts Shile with no window.
+   Removed when the switch goes off and by the uninstaller; only Shile's own shortcut is ever touched. The switch
+   shows what's really so, also when Windows' own Startup settings turned it off. A portable Shile doesn't offer
+   it. The index waits a few minutes after sign-in before any full read, so the PC's own start isn't slowed.
+   Checked for real only with the owner's OK, and put back.
+
+6. [ ] **Sweep**: review, measurements, README and Settings texts ("Search" says how the list is kept current).
+   Then ask the owner about a new version. If task 2 failed, ask whether an administrator helper is wanted
+   (Phase 8; it would need a change to S6 and its own plan).
 
 ### Tab styles task list (for 0.1.1) — work through in order
 
@@ -3629,3 +3753,5 @@ them at all.
   0.1.1 (§12).
 - 2026-12-08 — 0.1.1 built on GitHub as a draft; README updated for it and pushed (owner's word). Next: the owner tries the draft (§12).
 - 2026-12-08 — **0.1.1 published** (owner's word), to try updating inside Shile. Next: how that went (§12).
+- 2026-12-08 — The quiet index planned with the owner after another look at Arke (RESEARCH.md §5); no code. Next: its task 1 (§12).
+- 2026-12-08 — Quiet index task 1 (save only the changes) built, and task 2 (the journal without administrator rights) tested: good enough, though names are never given. Next: task 3 (§12).
