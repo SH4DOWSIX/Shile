@@ -2194,6 +2194,8 @@ is quieter hard drives and a list that's current sooner.
      left, originals untouched.
    - A file made with no window open was in the whole-PC results at once.
    - Opened and closed 30 times: 120 MB before and after, no handles or threads more. A window came in about 0.3 s.
+   - **An hour with no window**, C: covered (1.5 million items), the PC otherwise in use: 11 s of processor time (0.3 % of
+     one core), 1.7 MB written, nothing read, memory steady at 156 MB.
    - Too big for the Recycle Bin, its window gone (`too_big_tests::no_when_the_window_has_gone…`): Windows asks; No keeps it.
    - **Not tried**: the one-time notification (notifications are off in Windows on the test PC), Explorer restarting,
      the installer's new message (not built), an update or signing out with no window, ejecting a drive with no
