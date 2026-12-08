@@ -1813,9 +1813,9 @@ None at the moment.
 
 **Tab styles, and a slider for inactive tabs' background: built and pushed 2026-12-08 (owner's word)** (the task list "Tab styles" below; §10, §5, DESIGN.md "Tab styles"). Tests pass, clippy and fmt clean, self-review done. Checked by script with screenshots in a sandbox: all ten styles in dark and light, at 80 % and 150 %, with Mica, crowded, left | right; top / bottom in Browser, Strip and Blocks; a tab dragged along the row (five styles); ✕ on hover (Slanted); the tiles, the slider, both reset arrows, the settings search, the page wide and narrow; the slider at 0, 50 and 100 % (four styles). **Not tried**: files dragged over a tab, a tab dragged out of its window, two windows. Known: in dark, with the slider from about half way, inactive tabs are as light as or lighter than the open one in the styles whose open tab is `surface` (Classic, Browser, Slanted, Blocks). E6 to E9 (Outline, Solid, Slanted, Blocks) are in; the owner was asked whether all four stay and hasn't said.
 
-**Next: the owner tries the 0.1.1 draft's installer over 0.1.0**, then says whether to publish it.
+**Next: the owner updates from 0.1.0 to 0.1.1 inside Shile** (Settings ▸ About), the first real update, and says how it went.
 
-**0.1.1 is built, as a draft on GitHub; not published** (2026-12-08, from commit `439f966`; all tests passed there). Checked: both downloads have the fingerprints GitHub lists, what's in the portable zip, the notes, and that the newest public version is still 0.1.0. Not tried by Claude: running the installer. "Check for updates" can't see a draft, so that way of updating can only be tried once 0.1.1 is published, only with the owner's word at that moment. If something needs fixing first: fix and push it, delete the draft, run "Make a version" again. The README already describes 0.1.1 (pushed, owner's word).
+**0.1.1 is published** (owner's word, 2026-12-08), built on GitHub from commit `439f966`, tag `v0.1.1` (in that repository only). Checked without signing in: the newest version's answer Shile asks for, and both downloads (same fingerprints as the build's). Not tried by Claude: running the installer, and the update inside Shile. A problem found now needs a 0.1.2.
 
 **0.1.0 is published** (owner, 2026-12-08), built on GitHub from `public` at tag `v0.1.0` (in that repository only). Checked without signing in: the newest version's answer Shile asks for, both downloads (same fingerprints as the build's) and GitHub's proof of where they were made. The owner's banner is up. **Not tried: "Check for updates" in an installed Shile** (it should say 0.1.0 is the newest), and a real update: 0.1.1, with the search changes above, will be the first.
 
@@ -3628,3 +3628,4 @@ them at all.
 - 2026-12-08 — Ten tab styles and the slider for inactive tabs' background built, pushed with version 0.1.1 (owner's word). Next: build
   0.1.1 (§12).
 - 2026-12-08 — 0.1.1 built on GitHub as a draft; README updated for it and pushed (owner's word). Next: the owner tries the draft (§12).
+- 2026-12-08 — **0.1.1 published** (owner's word), to try updating inside Shile. Next: how that went (§12).
