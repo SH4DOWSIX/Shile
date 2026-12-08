@@ -121,8 +121,8 @@ pub fn drive_list(letters: &[char]) -> String {
 pub const WHOLE_PC_CARD_TITLE: &str = "Search the whole PC in an instant";
 pub const WHOLE_PC_CARD_TEXT: &str = "Shile can keep a list of every file and folder name on \
     your PC's own drives, so a search finds them at once. Building it takes a minute or so in the \
-    background; it uses about 40 MB of memory per million names and is kept up to date while \
-    Shile runs. USB and network drives are never included.";
+    background. After that Shile follows changes, and catches up when it starts. The list uses \
+    about 40 MB of memory per million names. USB and network drives are never included.";
 pub const WHOLE_PC_CARD_BUTTON: &str = "Turn on in Settings \u{25b8} Search";
 /// The list while Whole PC is chosen and no drive's list is ready yet.
 pub const WHOLE_PC_NOT_READY: &str =
@@ -424,7 +424,9 @@ pub mod settings {
     /// Its group.
     pub const GROUP_INDEX: &str = "Whole PC";
     pub const INDEX: &str = "Instant search of the whole PC";
-    pub const INDEX_ABOUT: &str = "Keeps a list of every file name, on this PC only. Uses about 40 MB of memory per million names.";
+    pub const INDEX_ABOUT: &str = "Keeps a list of every file name, on this PC only. It follows \
+        changes while Shile runs, and catches up when Shile starts. Uses about 40 MB of memory per \
+        million names.";
     pub const INDEX_KEYWORDS: [&str; 4] = ["index", "whole pc", "everything", "instant"];
     pub const DRIVES: &str = "Drives included";
     pub const DRIVES_ABOUT: &str =

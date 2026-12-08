@@ -1854,7 +1854,7 @@ cannot change any file, so it is safe to use daily from the start.
 
 ## 11. Open questions for the owner
 
-None at the moment.
+Make a new version with the quiet index (0.1.2)? Asked 2026-12-08.
 
 ---
 
@@ -1872,7 +1872,7 @@ None at the moment.
 
 **Start with Windows (quiet index task 5): built 2026-12-08, waiting for the owner to try it** (§10, §5; what was checked is in the task list "Quiet index" below). 1,528 tests pass, clippy and fmt clean, self-review done.
 
-**Next: the quiet index, task 6** (the sweep, then ask the owner about a new version; task list below). **Task 3 (catch up from the journal) built 2026-12-08**: nothing visible but the list being current at once after a start; new tests on a pretend journal and the fake disk, all pass, self-review done; checked on all internal drives and in the real app (results in the task list). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
+**The quiet index is finished (2026-12-08; task list below). Next: ask the owner whether to make a new version** (0.1.2: its part in `CHANGELOG.md` and the version in `Cargo.toml` are still to write), and what comes after. Committed on `public`, not pushed. **Task 3 (catch up from the journal) built 2026-12-08**: nothing visible but the list being current at once after a start; new tests on a pretend journal and the fake disk, all pass, self-review done; checked on all internal drives and in the real app (results in the task list). **Task 1 (save only the changes) built 2026-12-08**: nothing visible; new tests, all pass, self-review done; checked in the real app with a scratch data folder (a file made, Shile closed in about 0.1 s having written 2.7 KB for C: instead of 55 MB, the changes there at the next start before any read). Not tried: the uninstaller's two new lines, signing out or shutting down with Shile open. **Task 2 (the change journal test) done 2026-12-08: good enough**, with the rule to build and the numbers in the task list.
 
 **Also waiting: the owner updates from 0.1.0 to 0.1.1 inside Shile** (Settings ▸ About), the first real update, and says how it went.
 
@@ -2235,9 +2235,19 @@ is quieter hard drives and a list that's current sooner.
      notice then, the notice when the name is taken, the uninstaller, a portable Shile, light theme, Windows 10.
    - A debug build started this way shows its log window; a release build has none.
 
-6. [ ] **Sweep**: review, measurements, README and Settings texts ("Search" says how the list is kept current).
-   Then ask the owner about a new version. If task 2 failed, ask whether an administrator helper is wanted
-   (Phase 8; it would need a change to S6 and its own plan).
+6. [x] **Sweep** (2026-12-08): review, measurements, README and Settings texts ("Search" says how the list is kept
+   current). Then ask the owner about a new version. Task 2 worked, so no administrator helper is needed.
+
+   **Done:** the code of tasks 1 to 5 read through again, nothing to fix; 1,528 tests pass, clippy and fmt clean. New
+   texts in Settings ▸ Search, the "turn it on" card and the README; new lines in [CHECKLIST.md](CHECKLIST.md).
+   Checked (debug build, Windows 11, `APPDATA` pointed at a scratch folder, screenshots):
+   - Five internal drives, 3.5 million items: read once (1 to 31 s each) and saved (132 MB). Started again: every drive
+     current within a second, nothing read; a file made while Shile was closed was found.
+   - 34,621 journal records on C: caught up in 0.54 s.
+   - **The weekly read**, with the saved date of the last one put back 8 days (C: and another drive): caught up first,
+     searchable all the while, read 30 s after the start.
+   - The hour's measurements are under tasks 1 and 4.
+   - Still not tried: what tasks 3 to 5 list (but for the weekly read and lost changes); the new text in the "turn it on" card.
 
 ### Tab styles task list (for 0.1.1) — work through in order
 
@@ -3852,3 +3862,4 @@ them at all.
 - 2026-12-08 — Quiet index task 3 (catch up from the change journal) built: no drive is read at start any more unless the journal is in doubt, plus once a week. Next: task 4, beginning with its wording and menu for the owner (§12).
 - 2026-12-08 — Quiet index task 4 (keep running in the background, with an icon by the clock) built, waiting for the owner to try it. Next: task 5 (start with Windows).
 - 2026-12-08 — Quiet index task 5 (start with Windows) built; "by the clock" became "system tray" in all texts. Next: task 6 (sweep).
+- 2026-12-08 — Quiet index task 6 (sweep) done: nothing to fix, texts and README updated, the weekly read tried for real. Next: the owner decides about a new version (§12).

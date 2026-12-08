@@ -355,6 +355,8 @@ cut work on them as in any folder (Ctrl+Z undoes). Try those on sandbox files.
       the results: it leaves the list. Ctrl+Z: it comes back. (Sandbox in a hidden folder? Show
       hidden items first, Ctrl+H.)
 - [ ] Close Shile and open it again: F3 answers straight away.
+- [ ] Close Shile, make a file in your sandbox with File Explorer, and open Shile: a whole-PC search finds it
+      within a few seconds.
 
 ### Inside files
 - [ ] Ctrl+Shift+F, then `content:` and a word you know is in a document (`content:"due date"` for
@@ -447,6 +449,14 @@ Nothing here has to be ticked before going on: use it, and report what's odd.
 - [ ] Run the installer, then open Shile from the Start menu.
 - [ ] Unzip the portable version somewhere else and start it: it has its own settings.
 - [ ] Settings ▸ About ▸ "Check for updates": until a version is published, it says there is none.
+
+### Running in the background
+- [ ] Settings ▸ Start-up ▸ "Keep running in the background": turn it on. Shile's icon appears in the system tray
+      (perhaps behind the small arrow). Close the window: the icon stays. Click it: your tabs come back.
+- [ ] Right-click the icon ▸ Quit Shile: the icon goes, and Shile has ended.
+- [ ] Start copying a big folder in your sandbox and close the window: the copy goes on.
+- [ ] Turn on "Start with Windows", then sign out and in again: only the icon is there. Turn it off again if you
+      don't want it.
 
 ### Closing while something runs (sandbox folder)
 - [ ] Move a big folder to another drive, press Ctrl+Z, and close Shile while it's moving back. Open it

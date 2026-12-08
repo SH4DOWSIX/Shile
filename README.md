@@ -56,6 +56,10 @@ Search this folder, everything below it, or the whole PC (turn that one on in Se
 Home page. Narrow it down by type, date or size, or look inside files with `content:`. Open a result, and Back returns
 to your results just as you left them.
 
+The whole-PC list stays current without reading your drives over and over: Shile follows changes while it runs, and
+on NTFS drives catches up from Windows' own record of changes when it starts. If you like, it can keep running in the
+system tray and start with Windows. Both are off unless you turn them on.
+
 <img src="docs/screenshots/search.png" alt="Search results from several folders, with the search panel open showing where to search and the filters">
 
 ### Compare two folders
@@ -79,7 +83,7 @@ Every new name is shown before anything changes, and one Ctrl+Z puts them all ba
 | **Files** | Undo and redo, pause and cancel, a clear question when a name is taken, and optional checking of copies |
 | **Archives** | Open zip, 7z and tar files like folders, extract them, and make new ones, with a password for zip and 7z |
 | **Organising** | Six colour tags, and a tray to gather files from different folders and move or copy them together |
-| **Windows** | Network and cloud folders, Windows' own right-click menu, and opening folders instead of File Explorer if you want |
+| **Windows** | Network and cloud folders, Windows' own right-click menu, opening folders instead of File Explorer if you want, and running in the system tray |
 | **Your way** | Light and dark, any accent colour, ten tab styles, a sidebar and preview pane you can drag wider, interface size, row height, and your own keyboard shortcuts |
 
 ## Handy shortcuts
