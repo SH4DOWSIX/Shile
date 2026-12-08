@@ -2045,7 +2045,7 @@ reads every covered drive again after 30 s and saves its whole list; while runni
 its whole list saved every 30 minutes (about 130 MB for 3.3 M items on all drives). The wear is small; the gain
 is quieter hard drives and a list that's current sooner.
 
-1. [ ] **Save only the changes** (`core::search::index`).
+1. [x] **Save only the changes** (`core::search::index`; built 2026-12-08).
    - A small file beside each list (`C.changes`) holds what `LiveIndex` keeps beside its list: gone, updated,
      added. It names the exact list it belongs to; one that doesn't match, or is damaged, is ignored. Checked on
      loading as strictly as `store` does, and swapped in place the same way.
@@ -2057,6 +2057,14 @@ is quieter hard drives and a list that's current sooner.
      uninstalling treat the new file like the list (check `shile.iss`, which deletes only files Shile makes).
    - **Limit:** the read at each start, and its save, stay until task 3.
    - Log how many bytes are written, and measure an hour's use before and after.
+
+   **Measured (2026-12-08, the old and the new build side by side for 62 minutes, all internal drives, each with its
+   own scratch data folder):** the saves this task is about went from **about 208 MB to 3.6 MB**. Everything written
+   after the first read and its save: about 375 MB before, 170 MB now. The rest (167 MB, the same in both) is whole
+   lists of C:, written once because over 20,000 changes piled up (30,000 test files) and twice because C: was read
+   again after its watch lost changes. Those two reads probably came from task 2's tests making and deleting
+   thousands of files, but the log doesn't say why a drive is read again: worth a line in task 3, which also
+   replaces such reads. Closing took 79 ms (67 ms before).
 
 2. [x] **Test: the change journal without administrator rights** (2026-12-08: **good enough**, see the result) (a measuring program in `platform/examples`,
    nothing in the app). **Read only: never create, resize or delete a journal.** Run it not elevated, on real
